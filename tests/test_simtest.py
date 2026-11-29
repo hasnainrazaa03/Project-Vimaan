@@ -1613,9 +1613,8 @@ def _feet(values, origin=(45.588, -122.597)):
     writes = []
     hold.read = lambda ref: values[ref]
     hold.write = lambda ref, v: writes.append((ref, v))
-    hold._ids = {
-        n: n for n in (flights.PSI, flights.LAT, flights.LON, flights.ON_GROUND, flights.RUDDER)
-    }
+    names = (flights.PSI, flights.LAT, flights.LON, flights.ON_GROUND, flights.RUDDER)
+    hold._ids = {n: n for n in names + (flights.LEFT_BRAKE, flights.RIGHT_BRAKE)}
     hold.heading, hold._origin = flights.RUNWAY_TRUE_DEG, origin
     return hold, writes
 
@@ -1651,6 +1650,114 @@ def test_the_takeoff_hold_lets_go_a_second_after_liftoff():
     assert hold.tick(11.0) is None
     hold._origin = None  # the rollout holds until it is stopped
     assert hold.tick(20.0) is not None and hold.tick(30.0) is not None
+
+
+def test_the_rollout_steers_with_the_toe_brakes_too():
+    # The King Air swung 19° and the SR22 15° at full rudder (2026-11-29):
+    # more brake on the side to turn towards.
+    values = {flights.PSI: 123.8, flights.LAT: 0.0, flights.LON: 0.0, flights.ON_GROUND: 1}
+    hold, writes = _feet(values, origin=None)
+    hold.brake = 0.4
+    hold.tick(0.0)  # 5° right of the runway: turn left
+    brakes = dict(w for w in writes if w[0] in (flights.LEFT_BRAKE, flights.RIGHT_BRAKE))
+    assert brakes == {flights.LEFT_BRAKE: 0.6, flights.RIGHT_BRAKE: 0.2}
+    writes.clear()
+    values[flights.PSI] = 98.8  # 20° left: full right brake, none on the left
+    hold.tick(0.1)
+    brakes = dict(w for w in writes if w[0] in (flights.LEFT_BRAKE, flights.RIGHT_BRAKE))
+    assert brakes == {flights.LEFT_BRAKE: 0.0, flights.RIGHT_BRAKE: 1.0}
+    writes.clear()
+    values[flights.ON_GROUND] = 0  # a bounce: no brakes in the air
+    hold.tick(0.2)
+    assert [w for w in writes if w[0] != flights.RUDDER] == []
+
+
+def test_the_brakes_come_off_when_the_hold_starts_and_stops():
+    # The added brakes stay as written: cleared at every start (a runner
+    # killed mid-rollout left them on) and at every stop.
+    hold, writes = _feet({}, origin=None)
+    hold.brake = 0.4
+    hold._centre()
+    off = {(flights.RUDDER, 0.0), (flights.LEFT_BRAKE, 0.0), (flights.RIGHT_BRAKE, 0.0)}
+    assert set(writes) == off
+    hold, writes = _feet({flights.PSI: 118.8, flights.LAT: 0.0, flights.LON: 0.0})
+    hold.lookup = lambda name: name
+    hold._run = lambda: None  # no thread: only start()'s own writes
+    hold.start(centreline=True)
+    assert writes[:2] == [(flights.LEFT_BRAKE, 0.0), (flights.RIGHT_BRAKE, 0.0)]
+    assert hold.brake is None
+
+
+def test_the_rollout_brakes_on_the_parking_brake_and_steers_with_the_added_brakes():
+    # The added braking held on seven of the nine; the parking brake stops all.
+    hands = flights.new_hands("kingair")
+    steps = flights.landing("kingair", hands)
+    started = []
+    hands.steer.start = lambda centreline=True, brake=None: started.append((centreline, brake))
+    bridge = type("B", (), {"writes": [], "write": lambda self, r, v: self.writes.append((r, v))})()
+    _named(steps, "thrust idle, brakes and rudder (pilot)").pilot(bridge)
+    assert started == [(False, flights.ROLLOUT_BRAKE)]
+    assert (flights.PARK, flights.ROLLOUT_BRAKE) in bridge.writes
+
+
+def test_the_gear_up_hold_waits_for_a_steady_approach():
+    # The SF50 porpoised after full flaps; "gear up" twice fell on a climb peak.
+    step = _named(flights.landing("sf50", flights.new_hands("sf50")), "gear up on approach is held")
+    check = step.only_if
+    assert check is not None and check.steady_sec == 10 and check.within_sec == 90
+    assert check.ok(("approach", -600)) and not check.ok(("approach", 400))
+    assert not check.ok(("climb", -600)) and not check.ok(("approach", None))
+
+
+class _ClockSim:
+    """V/S once a (fake) second; the phase always approach."""
+
+    def __init__(self, vs):
+        self.vs = list(vs)
+
+    def state(self):
+        return {"phase": "approach"}
+
+    def read(self, *refs):
+        v = self.vs.pop(0) if len(self.vs) > 1 else self.vs[0]
+        return dict.fromkeys(refs, v)
+
+
+def _fake_clock(monkeypatch):
+    import types
+
+    clock = {"t": 0.0}
+
+    def sleep(sec):
+        clock["t"] += sec
+
+    monkeypatch.setattr(
+        scenario, "time", types.SimpleNamespace(monotonic=lambda: clock["t"], sleep=sleep)
+    )
+    return clock
+
+
+def test_a_steady_check_starts_again_after_a_break(monkeypatch):
+    clock = _fake_clock(monkeypatch)
+    sim = _ClockSim([-500, -500, 2700, -500, -500, -500, -500])  # a balloon at 2 s
+    runner = scenario.Runner(sim, voice=None, poll_sec=1.0, log=lambda _line: None)
+    r = runner._check(flights._steady_approach(sec=3, within_sec=20))
+    assert r["ok"] and clock["t"] == 6.0  # 3 s from the read after the balloon
+
+
+def test_a_steady_check_fails_when_never_steady_long_enough(monkeypatch):
+    clock = _fake_clock(monkeypatch)
+    sim = _ClockSim([-500, 2700] * 20)  # up and down every second
+    runner = scenario.Runner(sim, voice=None, poll_sec=1.0, log=lambda _line: None)
+    r = runner._check(flights._steady_approach(sec=3, within_sec=10))
+    assert not r["ok"] and clock["t"] == 10.0
+
+
+def test_a_check_without_steady_passes_at_once(monkeypatch):
+    _fake_clock(monkeypatch)
+    sim = _ClockSim([-500])
+    runner = scenario.Runner(sim, voice=None, poll_sec=1.0, log=lambda _line: None)
+    assert runner._check(scenario.below("descending", flights.VS, 0, within_sec=5))["ok"]
 
 
 def test_the_takeoff_is_steered_and_checked_on_the_runway():

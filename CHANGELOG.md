@@ -9,6 +9,7 @@ The format is inspired by Keep a Changelog and this project aims to follow Seman
 ### Fixed
 - A microphone unplugged mid-flight is noticed: on macOS the stream just goes quiet, and Vimaan heard nothing (talk key and wake word) without saying so. An open stream with no sound for 1 s is now taken as lost: Vimaan says "Microphone lost.", looks for devices again, opens the default input every 2 s until one opens, and names it ("Microphone: MacBook Pro Microphone.").
 - An engine's N1 or N2 heard as "an one" / "an two" is read as "n one" / "n two": the question grammar has "an" (for "give me an update") and it sounds like the letter. Generated voices: N1/N2 questions right 23 → 88 of 210, nothing else changed.
+- The landing test: the aircraft without an autothrottle leave the throttle where it is for the last 100 ft (the King Air's throttle hold climbed it back to 206 ft); the rollout steers with the brakes, left and right, as well as the rudder (the King Air swung 19° and the SR22 15° at full rudder; the parking brake still stops it); and "gear up on approach" is said once the approach is steady, 10 s descending in the approach phase (the SF50 porpoised after full flaps, its phase a climb at the peaks). Sim checks can now ask for a condition held without a break (`steady_sec`).
 - The trainer without `--dataset` takes the newest generator-v2 set (`aviation_v2_vN.jsonl`, or `questions_vN.jsonl` with `--select questions`), not the old pipeline's merged set that no shipped model has used since v11.
 
 ### Added
