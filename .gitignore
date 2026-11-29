@@ -60,6 +60,7 @@ ML/models/vimaan_nlu_model_best/
 ML/datasets/07_v2/
 # Offline speech model: python scripts/fetch_vosk_model.py
 ML/models/vosk/
+ML/models/vad/
 ML/models/**/*.bin
 ML/models/**/*.safetensors
 ML/models/**/*.pt

@@ -932,6 +932,12 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--no-wake-word", action="store_true", help='don\'t listen for "hey copilot" (phase L.5)'
     )
+    parser.add_argument(
+        "--no-vad",
+        action="store_true",
+        help="end a wake command by loudness, not the speech detector (Silero VAD)",
+    )
+    parser.add_argument("--vad-model-path", default=None, help="the speech detector's model file")
     parser.add_argument("--no-quantize", action="store_true")
     parser.add_argument("--model-path", default=None)
     parser.add_argument(
@@ -1023,7 +1029,14 @@ def main(argv: list[str] | None = None) -> int:
                 from vimaan_nlu.stt import VoskStream
                 from vimaan_nlu.stt_vocabulary import grammar, question_grammar
 
-                wake = wake_word.vosk_spotter(model, getattr(recorder, "sample_rate", 16_000))
+                rate = getattr(recorder, "sample_rate", 16_000)
+                # The speech detector, when its model is there (and the mic is
+                # at its 16 kHz); else the command ends by loudness.
+                vad = None
+                if not args.no_vad and rate == 16_000:
+                    vad = wake_word.load_vad(args.vad_model_path or wake_word.DEFAULT_VAD_MODEL)
+                wake = wake_word.vosk_spotter(model, rate, vad=vad)
+                wake_info["wake_end"] = "speech detector" if vad is not None else "loudness"
                 wake_stt = VoskStream(model, words=wake_word.wake_grammar(grammar()))
                 if question_stt is not None:
                     wake_question_stt = VoskStream(

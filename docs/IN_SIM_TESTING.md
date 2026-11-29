@@ -95,6 +95,7 @@ X="$HOME/Library/Application Support/Steam/steamapps/common/X-Plane 12"
 scripts/fetch_model.sh v28                             # command model (GitHub Release model-v28)
 scripts/fetch_model.sh q2                              # question model (model-q2)
 python scripts/fetch_vosk_model.py                     # offline speech model (once)
+python scripts/fetch_vad_model.py                      # the wake word's speech detector (once)
 python scripts/check_xplane_refs.py --xplane "$X"      # every dataref/command exists
 python scripts/install_plugin.py --xplane "$X" --model v28 --question-model q2 --dry-run
 python scripts/install_plugin.py --xplane "$X" --model v28 --question-model q2
@@ -156,7 +157,7 @@ ignored). You can start speaking as you press: the mic stays open and each recor
 
 The keys: **Z** talks, **Shift+Z** asks (only ever answered, below), **Ctrl+Z** runs the self-test. One command per press: two in one breath ("gear down and flaps full") are refused with "One command at a time", and neither is done.
 
-**The wake word:** say "hey copilot" and then the command, in one breath ("hey copilot, gear down") or after a pause. A short chime says Vimaan heard it, and the overlay shows WAKE where a key press shows KEY. The command then goes through the same rules as on the talk key. Nothing said within 4 s of the wake is no command. It is on by default: `VIMAAN_WAKE_WORD=0` before launch starts without it, and **Vimaan: the wake word ("hey copilot") on/off** (`vimaan/toggle_wake_word`) switches it. It listens between presses, never while Vimaan is speaking, and needs the offline recogniser (Vosk) and the mic open between presses (so `VIMAAN_MIC_PREROLL_MS=0` turns it off too). With the laptop's built-in microphone and the sim loud through its speakers, it can lose the command after "hey copilot" (the talk key still works); a headset avoids it, and a fix is in progress. More: the README's "Wake word".
+**The wake word:** say "hey copilot" and then the command, in one breath ("hey copilot, gear down") or after a pause. A short chime says Vimaan heard it, and the overlay shows WAKE where a key press shows KEY. The command then goes through the same rules as on the talk key. Nothing said within 4 s of the wake is no command. It is on by default: `VIMAAN_WAKE_WORD=0` before launch starts without it, and **Vimaan: the wake word ("hey copilot") on/off** (`vimaan/toggle_wake_word`) switches it. It listens between presses, never while Vimaan is speaking, and needs the offline recogniser (Vosk) and the mic open between presses (so `VIMAAN_MIC_PREROLL_MS=0` turns it off too). Where the command after "hey copilot" starts and ends is found by a speech detector (Silero VAD, `scripts/fetch_vad_model.py`), so a laptop's built-in microphone hearing the sim through its speakers doesn't lose it; without the detector's model the command ends by loudness, which is fine with a headset. The session log's `model_load` line says which: `wake_end=speech detector` or `wake_end=loudness`. More: the README's "Wake word".
 
 **No joystick?** Then X-Plane flies the aircraft with the mouse while its button is held in the 3-D view. To give X-Plane the keyboard for Z, click once and let go. On 2026-11-16 a drag pulled the yoke fully back: the autopilot dropped out ("Autopilot disconnected. Stick moved.") and the 737 climbed and slowed to 90 kt.
 
