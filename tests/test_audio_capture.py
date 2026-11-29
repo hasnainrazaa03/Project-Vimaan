@@ -335,3 +335,43 @@ def test_close_releases_the_mic():
 def test_preroll_is_in_the_startup_description():
     rec, _ = _listening(0.25)
     assert rec.describe()["preroll_ms"] == 250
+
+
+# ---- an unplugged mic that just goes quiet (macOS, 2026-11-28) -------------
+def test_an_open_stream_that_gives_nothing_has_lost_its_device():
+    rec, sd = _listening()
+    now = [10.0]
+    rec.clock = lambda: now[0]
+    rec._last_sound = now[0]
+    sd.streams[-1].feed(_tone(1, 0.1))
+    now[0] += 0.9
+    assert rec.poll() > 0  # sound: alive
+    now[0] += 0.9
+    assert rec.poll() == 0 and rec.listen_error is None  # 0.9 s without: still alive
+    now[0] += 0.2
+    assert rec.poll() == 0  # 1.1 s without any sound: gone
+    assert isinstance(rec.listen_error, OSError) and "no sound" in str(rec.listen_error)
+    assert not rec.is_listening
+    rec.wait_idle()
+    assert sd.streams[-1].closed
+
+
+def test_after_a_loss_the_devices_are_looked_for_again_before_opening():
+    rec, sd = _listening()
+    calls = []
+    sd._terminate = lambda: calls.append("terminate")
+    sd._initialize = lambda: calls.append("initialize")
+
+    def unplugged(frames):
+        raise OSError("device unavailable")
+
+    sd.streams[-1].feed(_tone(1, 0.1))
+    sd.streams[-1].read = unplugged
+    rec.poll()
+    rec.wait_idle()
+    rec.listen()  # the worker opens it again
+    rec.wait_idle()
+    assert calls == ["terminate", "initialize"] and rec.is_listening and len(sd.streams) == 2
+    rec.listen()  # already open: nothing more
+    rec.wait_idle()
+    assert calls == ["terminate", "initialize"]

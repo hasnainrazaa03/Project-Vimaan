@@ -317,6 +317,10 @@ DREF_TRIM_ONLY = "sim/cockpit2/autopilot/st55_trim"
 DREF_MACH = "sim/flightmodel/misc/machno"
 # "Autopilot off" from Vimaan this recently is Vimaan's doing.
 VIMAAN_OFF_SEC = 5.0
+# The microphone lost and found (vimaan_nlu.audio_capture.STALL_SEC).
+MIC_LOST_SAY = "Microphone lost."
+MIC_OPEN_SAY = "Microphone: {device}."
+MIC_BACK_SAY = "Microphone back."
 # A new flight or aircraft resets the autopilot: no callout for this long.
 RELOAD_QUIET_SEC = 10.0
 # After an aircraft loads, look again for its overrides (its scripts'
@@ -1431,8 +1435,29 @@ class PythonInterface:
             self.tel.log(f"[worker] {msg.get('msg')}", logging.WARNING)
         elif kind == "usage":
             self.tel.event("usage", logging.DEBUG, **{k: v for k, v in msg.items() if k != "type"})
+        elif kind == "mic":
+            self._on_mic(msg)
         else:
             self.tel.event("worker_message_ignored", logging.DEBUG, msg=msg)
+
+    def _on_mic(self, msg):
+        """The open microphone lost (a headset unplugged) and found again: the
+        pilot is told, as neither the talk key nor the wake word hears
+        anything meanwhile (2026-11-28: the EarPods unplugged, nothing said)."""
+        if msg.get("event") == "lost":
+            self.tel.event("mic_lost", logging.WARNING, error=msg.get("error"))
+            text = MIC_LOST_SAY
+        elif msg.get("event") == "open":
+            device = msg.get("device")
+            self.tel.event("mic_open", logging.WARNING, device=device)
+            text = MIC_OPEN_SAY.format(device=device) if device else MIC_BACK_SAY
+        else:
+            return
+        previous_cmd, self._current_cmd = self._current_cmd, None  # not a reply
+        try:
+            self._say(text)
+        finally:
+            self._current_cmd = previous_cmd
 
     # ------------------------------------------------------------------
     # Dispatch (main thread only)

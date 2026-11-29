@@ -142,7 +142,7 @@ At start the worker:
 
 1. Loads the newest command model (`vN`) and the newest question model (`qN`) under `ML/models/vimaan_nlu_model_best/`, quantizes both to int8 (not with the ONNX backend), and runs one warm-up prediction each. Without a `qN`, questions go to the command model's own question intents.
 2. Loads Vosk (`vosk-model-small-en-us-0.15`) with the command grammar, and a second recogniser with the question grammar. If Vosk can't load, it falls back to Google and the plugin logs `stt_fallback`.
-3. Opens the microphone and keeps it open between presses, so each recording starts with the last 300 ms before the key went down.
+3. Opens the microphone and keeps it open between presses, so each recording starts with the last 300 ms before the key went down. If the open stream gives no sound at all for 1 s (on macOS an unplugged headset just goes quiet), the device is taken as lost: the worker tells the plugin ("Microphone lost."), looks for devices again and opens the default input every 2 s until one opens, then names it ("Microphone: MacBook Pro Microphone.").
 4. Starts the wake word spotter, if Vosk loaded and the mic stays open, with the speech detector if its model is there (the ready message's `wake_end` says which).
 5. Sends `ready`. The plugin then says "Vimaan AI CoPilot ready".
 

@@ -4932,3 +4932,21 @@ def test_the_checklist_command_starts_the_checklist(sim):
     assert spoken == ["Before landing checklist"]
     assert plugin._checklist["name"] == "before landing"
     assert xp.commands_fired == [] and xp.writes == []
+
+
+def test_the_microphone_lost_and_found_is_said(sim):
+    # The EarPods unplugged mid-flight (2026-11-28): nothing was said and the
+    # wake word went deaf.
+    _, plugin, xp = sim
+    before = len(xp.spoken)
+    plugin._on_worker_message({"type": "mic", "event": "lost", "error": "OSError: no sound"})
+    plugin._on_worker_message({"type": "mic", "event": "open", "device": "MacBook Pro Microphone"})
+    plugin._on_worker_message({"type": "mic", "event": "open", "device": None})
+    assert xp.spoken[before:] == [
+        "Microphone lost.",
+        "Microphone: MacBook Pro Microphone.",
+        "Microphone back.",
+    ]
+    assert events(plugin, "mic_lost")[0]["error"] == "OSError: no sound"
+    assert events(plugin, "mic_open")[0]["device"] == "MacBook Pro Microphone"
+    assert events(plugin, "speak")[-1]["cmd"] is None  # not a reply to a command

@@ -39,6 +39,7 @@ from __future__ import annotations
 import collections
 import threading
 import time
+from collections.abc import Callable
 from typing import Any
 
 DEFAULT_SAMPLE_RATE = 16_000  # what every STT backend we support wants
@@ -51,6 +52,11 @@ SAMPLE_WIDTH = 2  # int16
 RING_BUFFER_SEC = 0.2
 # Sound heard between presses waits at most this long to be taken.
 HEARD_MAX_SEC = 2.0
+# An open stream that gives nothing at all for this long has lost its device.
+# On macOS an unplugged microphone doesn't fail the stream: it just stops
+# giving sound (the EarPods, 2026-11-28: the wake word went deaf, nothing
+# logged). A live mic gives sound every few milliseconds, silence included.
+STALL_SEC = 1.0
 
 
 class PushToTalkRecorder:
@@ -89,6 +95,9 @@ class PushToTalkRecorder:
         # The mic failed between presses (device gone). The next press opens
         # it again, and it stays open from then on.
         self.listen_error: BaseException | None = None
+        self.clock: Callable[[], float] = time.perf_counter  # injectable for tests
+        self._last_sound: float | None = None  # when the open stream last gave sound
+        self._rescan = False  # a stream was lost: look for devices again before opening
         # Phase L.5: the sound between presses, for the wake word.
         self.hear_between = False
         self._heard: collections.deque[bytes] = collections.deque()
@@ -191,8 +200,25 @@ class PushToTalkRecorder:
         if self._stream is None:
             self._run_async(self._open, "open")
 
+    def _rescan_devices(self) -> None:
+        """PortAudio lists the devices once, when it starts: after a device is
+        lost, start it again so the default input is the one there now."""
+        if not self._rescan:
+            return
+        self._rescan = False
+        terminate = getattr(self._sd, "_terminate", None)
+        initialize = getattr(self._sd, "_initialize", None)
+        if terminate is None or initialize is None:
+            return
+        try:
+            terminate()
+            initialize()
+        except Exception:  # noqa: BLE001 - the open below reports what fails
+            pass
+
     def _open(self) -> None:
         try:
+            self._rescan_devices()
             stream = self._sd.RawInputStream(
                 samplerate=self.sample_rate,
                 channels=1,
@@ -209,6 +235,7 @@ class PushToTalkRecorder:
             return
         with self._lock:
             if (self._recording or self.keeps_open) and self._stream is None:
+                self._last_sound = self.clock()
                 self._stream = stream
                 return
         self._close(stream)  # released before it finished opening
@@ -259,6 +286,8 @@ class PushToTalkRecorder:
         """The stream failed (device unplugged): let it go and say so."""
         with self._lock:
             stream, self._stream = self._stream, None
+        self._rescan = True
+        self._last_sound = None
         self._ring.clear()
         self._ring_frames = 0
         self._drop_heard()
@@ -281,11 +310,17 @@ class PushToTalkRecorder:
         try:
             available = stream.read_available
             if available <= 0:
+                last = self._last_sound
+                if last is not None and self.clock() - last > STALL_SEC:
+                    self._drop_stream(
+                        OSError(f"no sound from the microphone for {STALL_SEC:g} s (unplugged?)")
+                    )
                 return 0
             data, overflowed = stream.read(available)
         except Exception as exc:  # the device went away
             self._drop_stream(exc)
             return 0
+        self._last_sound = self.clock()
         if not self._recording:
             if overflowed:
                 # Not drained in time: this is older sound, with a gap after

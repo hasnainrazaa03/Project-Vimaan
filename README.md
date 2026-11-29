@@ -108,7 +108,7 @@ The **overlay** (top left) shows what was heard, what Vimaan understood with a c
 
 **Settings at launch** (environment variables): `VIMAAN_WAKE_WORD=0` (wake word off), `VIMAAN_CALLOUTS=1` (callouts on), `VIMAAN_CHECKLISTS=1` (checklist suggestions on), `VIMAAN_OVERLAY=auto|pinned|off`, `VIMAAN_SAVE_AUDIO=0`.
 
-> **Privacy:** by default each command's audio is saved under `~/Vimaan_Logs/audio/` so real flights can become a recognition test set. It never leaves your machine. `VIMAAN_SAVE_AUDIO=0` turns it off. The microphone stays open while X-Plane runs (for the wake word and so the first word isn't cut); what it hears between presses is kept in memory only.
+> **Privacy:** by default each command's audio is saved under `~/Vimaan_Logs/audio/` so real flights can become a recognition test set. It never leaves your machine. `VIMAAN_SAVE_AUDIO=0` turns it off. The microphone stays open while X-Plane runs (for the wake word and so the first word isn't cut); what it hears between presses is kept in memory only. If the microphone goes away (a headset unplugged), Vimaan says "Microphone lost." and switches to the Mac's default input as soon as it can, saying which ("Microphone: MacBook Pro Microphone.").
 
 ---
 
