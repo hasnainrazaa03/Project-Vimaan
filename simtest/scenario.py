@@ -43,6 +43,20 @@ from .bridge import Bridge
 # Not a dataref: Vimaan's phase of flight now, read from the bridge state.
 PHASE = "vimaan:phase"
 
+# X-Plane's airliner autopilot (preconfigured type 1: the 737, the MD-82)
+# holding altitude on trim alone, as an S-TEC 55 does: its elevator servo
+# stays at 0 and the jet zooms or porpoises. It starts once the SF50 has flown
+# on its autopilot and lasts until X-Plane restarts; reloading the jet doesn't
+# clear it (2026-11-28: a 737 checked after each of last night's flights broke
+# only after the SF50's). Not Vimaan's: a failure after it is X-Plane's state.
+AP_TYPE = "sim/aircraft/autopilot/preconfigured_ap_type"
+TRIM_ONLY = "sim/cockpit2/autopilot/st55_trim"
+AIRLINER_AP = 1
+XPLANE_TRIM_ONLY = (
+    "X-Plane's autopilot is holding altitude on trim alone (st55_trim), as after the "
+    "SF50 has flown on its autopilot in this X-Plane session: restart X-Plane"
+)
+
 
 @dataclass(frozen=True)
 class SimCheck:
@@ -216,6 +230,35 @@ class Step:
     wake: bool = False
 
 
+def sf50_autopilot_since(events: str | os.PathLike[str] | None) -> str | None:
+    """When the SF50's autopilot was first engaged in this X-Plane session
+    (Vimaan's events), or None: from then on, X-Plane may hold the 737's and
+    the MD-82's altitude on trim alone (``XPLANE_TRIM_ONLY``)."""
+    if not events:
+        return None
+    icao = None
+    try:
+        with open(events, encoding="utf-8", errors="replace") as fh:
+            for raw in fh:
+                if '"aircraft"' not in raw and '"servos_on": [0, 1]' not in raw:
+                    continue  # most lines: no need to parse them
+                try:
+                    ev = json.loads(raw)
+                except json.JSONDecodeError:
+                    continue
+                if ev.get("kind") == "aircraft":
+                    icao = ev.get("icao")
+                elif (
+                    ev.get("kind") == "autopilot_state_change"
+                    and (ev.get("changed") or {}).get("servos_on") == [0, 1]
+                    and icao == "SF50"
+                ):
+                    return str(ev.get("ts", ""))
+    except OSError:
+        return None
+    return None
+
+
 class Tail:
     """New events from a telemetry file, from ``offset`` on; a line not yet
     written to its end waits for the next read."""
@@ -261,6 +304,9 @@ class Runner:
     checklist_runs: dict[str, dict[str, Any]] = field(default_factory=dict)
     follow_poll_sec: float = 0.25
     summary_wait_sec: float = 6.0  # the summary is said just after the end
+    # XPLANE_TRIM_ONLY once seen after a step; every failed sim check from
+    # then on carries it ("xplane_state").
+    xplane_state: str | None = None
 
     def run(self, steps: Sequence[Step]) -> list[dict[str, Any]]:
         ran: set[str] = set()
@@ -289,17 +335,34 @@ class Runner:
                     "note": step.note,
                 }
             else:
-                r = self.run_step(step)
+                r = self._run_watched(step)
                 ran.add(step.name)
             self.results.append(r)
             self.log(line(r))
             if not r["ok"] and step.abort is not None:
                 aborted = step.name
                 for undo in step.abort:
-                    u = self.run_step(undo)
+                    u = self._run_watched(undo)
                     self.results.append(u)
                     self.log(line(u))
         return self.results
+
+    def _run_watched(self, step: Step) -> dict[str, Any]:
+        """``run_step``, then a look at X-Plane's autopilot (``XPLANE_TRIM_ONLY``)."""
+        r = self.run_step(step)
+        if self.xplane_state is None:
+            try:
+                v = self.bridge.read(AP_TYPE, TRIM_ONLY)
+            except Exception:  # noqa: BLE001 - a look, not the test: the next step reports
+                v = {}
+            if v.get(AP_TYPE) == AIRLINER_AP and v.get(TRIM_ONLY) == 1:
+                self.xplane_state = XPLANE_TRIM_ONLY
+                self.log(f"⚠ {XPLANE_TRIM_ONLY}")
+        # The sim's checks only: a misheard phrase is the recogniser's, whatever
+        # the autopilot does.
+        if self.xplane_state is not None and any(not c["ok"] for c in r.get("sim") or ()):
+            r["xplane_state"] = self.xplane_state
+        return r
 
     # ------------------------------------------------------------------
     def run_step(self, step: Step) -> dict[str, Any]:
@@ -695,7 +758,8 @@ def line(r: dict[str, Any]) -> str:
         answered = ", ".join(f"{a['item']} {a['answer']}" for a in run["answers"] if a["item"])
         detail = run.get("summary") or f"ended {(run.get('end') or {}).get('reason')}"
         detail += f" ({answered})" if answered else ""
-    return f"{mark} {r['step']}: {detail}{heard}"
+    xplane = "  [X-Plane's state: altitude hold on trim alone]" if r.get("xplane_state") else ""
+    return f"{mark} {r['step']}: {detail}{heard}{xplane}"
 
 
 def _said(results: Sequence[dict[str, Any]]) -> list[dict[str, Any]]:

@@ -156,8 +156,14 @@ SETUPS: dict[str, Setup] = {
 # Phase L.2's aircraft, "new" in the runner: every checklist and flight
 # passed on them by 2026-11-22 (L.2.3).
 NEW = ("c172", "sr22", "citx", "md82", "sf50")
-# The aircraft every checklist passes on: "all" in the runner.
+# The aircraft every checklist passes on: "all" in the runner. The SF50 is
+# last: once its autopilot has flown, X-Plane may hold the airliner
+# autopilot's altitude on trim alone until it restarts (scenario.XPLANE_TRIM_ONLY).
 FLEET = ("baron", "kingair", "737", "a330", *NEW)
+# X-Plane's airliner autopilot (preconfigured type 1, read in the sim 2026-11-28):
+# the ones the SF50 leaves on trim alone. The Citation X (0), King Air (9),
+# SF50 and C172 (2) were unaffected.
+AIRLINER_AP = ("737", "md82")
 
 
 def _faster_than_vfe(want: bool, vfe_full: float | None) -> SimCheck:

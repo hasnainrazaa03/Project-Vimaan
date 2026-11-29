@@ -365,3 +365,73 @@ def test_the_talk_key_sends_no_ask(tmp_path, fake_voice):
     b = FakeBridge(tmp_path / "e.jsonl")
     (r,) = run(b, [Step("x", say="autopilot on", reply="did")], voice=None)
     assert r["ok"] and b.texts == ["autopilot on"]
+
+
+# ---- X-Plane's airliner autopilot on trim alone (after the SF50, 2026-11-28) ----
+def test_trim_alone_on_an_airliner_autopilot_marks_the_failures_after_it(tmp_path, fake_voice):
+    b = FakeBridge(
+        tmp_path / "e.jsonl",
+        {
+            "sim/a": 0,
+            scenario.AP_TYPE: scenario.AIRLINER_AP,
+            scenario.TRIM_ONLY: [0, 1, 0],  # seen after the second step, then gone
+        },
+    )
+    logged = []
+    runner = Runner(b, log=logged.append)
+    first, second, third, fourth = runner.run(
+        [
+            Step("before", sim=(equals("a on", "sim/a", 1),)),
+            Step("altitude hold", say="autopilot on"),
+            Step("after", sim=(equals("a on", "sim/a", 1),)),
+            Step("an outcome, not the sim", say="autopilot on", outcomes=("no_op",)),
+        ]
+    )
+    assert not first["ok"] and "xplane_state" not in first  # before it was seen
+    assert second["ok"] and "xplane_state" not in second  # passed: nothing to mark
+    assert not third["ok"] and third["xplane_state"] == scenario.XPLANE_TRIM_ONLY
+    # Failed on Vimaan's outcome (as a misheard phrase does): not X-Plane's.
+    assert not fourth["ok"] and "xplane_state" not in fourth
+    assert runner.xplane_state == scenario.XPLANE_TRIM_ONLY
+    assert sum(line.startswith("⚠") for line in logged) == 1  # said once
+    assert "X-Plane's state: altitude hold on trim alone" in scenario.line(third)
+
+
+def test_trim_alone_is_how_other_autopilots_fly(tmp_path, fake_voice):
+    # An S-TEC or GFC 700 aircraft may hold altitude on trim: only the
+    # airliner autopilot (the 737's, the MD-82's) is marked.
+    b = FakeBridge(tmp_path / "e.jsonl", {"sim/a": 0, scenario.AP_TYPE: 2, scenario.TRIM_ONLY: 1})
+    runner = Runner(b, log=lambda line: None)
+    (r,) = runner.run([Step("x", sim=(equals("a on", "sim/a", 1),))])
+    assert not r["ok"] and "xplane_state" not in r and runner.xplane_state is None
+
+
+def _events(path, *lines):
+    path.write_text("\n".join(json.dumps(e) for e in lines) + "\n")
+    return path
+
+
+def test_when_the_sf50_autopilot_flew_in_the_session(tmp_path):
+    on = {"kind": "autopilot_state_change", "changed": {"servos_on": [0, 1]}}
+    sf50 = {"kind": "aircraft", "icao": "SF50"}
+    b738 = {"kind": "aircraft", "icao": "B738"}
+    flew = _events(
+        tmp_path / "a.jsonl",
+        b738,
+        {**on, "ts": "2026-11-28T21:20:00.000"},  # the 737's: not it
+        sf50,
+        {"kind": "flight", "phase": "cruise"},
+        {**on, "ts": "2026-11-28T21:34:10.500"},
+        b738,
+    )
+    assert scenario.sf50_autopilot_since(flew) == "2026-11-28T21:34:10.500"
+    # Loaded, its autopilot never on (a ground checklist): not it.
+    parked = _events(tmp_path / "b.jsonl", sf50, {"kind": "flight"}, b738, on)
+    assert scenario.sf50_autopilot_since(parked) is None
+    assert scenario.sf50_autopilot_since(tmp_path / "none.jsonl") is None
+    assert scenario.sf50_autopilot_since(None) is None
+
+
+def test_the_sf50_flies_last_and_the_airliner_autopilots_are_in_the_fleet():
+    assert tier1.FLEET[-1] == tier1.NEW[-1] == "sf50"
+    assert set(tier1.AIRLINER_AP) < set(tier1.FLEET)
