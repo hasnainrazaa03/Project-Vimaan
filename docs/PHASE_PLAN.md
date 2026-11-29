@@ -2046,6 +2046,35 @@ it: 36 of 36. The failures:
 
 L.5 is closed.
 
+**The built-in microphone (2026-11-28/29).** After the EarPods were unplugged
+mid-session, X-Plane used the MacBook's own microphone, and wake commands were
+lost or cut short ("landing lights off" heard "landing lights").
+- The cause: the spotter ends a command by loudness, twice the background in
+  the 3 s before the phrase. Through the built-in mic that background is
+  X-Plane from the speakers: about 1,300–3,000 RMS (bursts to 7,000; the 737
+  about 7,400) against speech at about 3,400.
+- Most of the in-sim failures were the test: the bridge played a clean file
+  after the room's sound. Wake steps now get 3 s of quiet before the phrase
+  (#127); in the sim with the built-in mic all four aircraft then passed every
+  wake step.
+- A bench (`~/Vimaan_Logs/measuring/wake_mic`, `wake_vad`): 6 voices × the
+  wake scenario's 8 phrases × 3, mixed into the live room sound Vimaan saved
+  (10 captures from the built-in mic, plus the 737's). Commands right of 126,
+  a voice in the room: headset 105, quiet room 111, moderate 101, **737 0**.
+  Lowering the threshold to 1.5× made moderate worse (97 → 90) and turned
+  room noise into commands; the recogniser itself got 31 of 36 at the 737's
+  level with a clean cut, so the loss was the cut.
+- **A speech detector** (owner's choice): Silero VAD (MIT, 2.2 MB, only the
+  model file, on the worker's torch, `scripts/fetch_vad_model.py`) decides
+  speech per 32 ms, and the first 0.25 s after "copilot" is skipped (its late
+  release had read as the command starting; set on the bench). Commands right
+  of 126: headset 105, quiet 114, moderate 99, **737 111**; through the test
+  bridge 105 at every level; "hey copilot" alone never a command. On the
+  owner's 12 wake recordings mixed the same way (settings fixed first):
+  loudness 33 / 18 / 6 / 3 of 36, the detector 33 / 24 / 12 / 21. About 3 ms
+  of one core per second of sound. Without the model file the wake word ends
+  commands by loudness as before; the worker reports which (`wake_end`).
+
 ### L.4 Checklists
 
 Started 2026-11-22. **Owner decisions (2026-11-22):**

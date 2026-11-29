@@ -184,7 +184,8 @@ ML/datasets/
 
 ML/models/
 ├── vimaan_nlu_model_best/       every model version: vN, qN, named runs (v28-a), <name>-last
-└── vosk/                        the Vosk model, from scripts/fetch_vosk_model.py
+├── vosk/                        the Vosk model, from scripts/fetch_vosk_model.py
+└── vad/                         the wake word's speech detector (Silero VAD) and its LICENSE, from scripts/fetch_vad_model.py
 ```
 
 What a model folder holds is in [ARCHITECTURE.md](ARCHITECTURE.md#104-what-a-model-folder-holds). Models are downloaded from GitHub Releases with `scripts/fetch_model.sh` ([MODEL_DISTRIBUTION.md](MODEL_DISTRIBUTION.md)).
@@ -196,6 +197,7 @@ What a model folder holds is in [ARCHITECTURE.md](ARCHITECTURE.md#104-what-a-mod
 | `install_plugin.py` | Installs the plugin, `vimaan_nlu`, `utils`, the named models and the Vosk model into X-Plane. `--dry-run` previews. |
 | `fetch_model.sh` | Downloads a model (`v28`, `q2`) from GitHub Releases. |
 | `fetch_vosk_model.py` | Downloads the Vosk small English model (about 40 MB) and checks its SHA-256. |
+| `fetch_vad_model.py` | Downloads the wake word's speech detector (Silero VAD 6.3, MIT, 2.2 MB) from its PyPI wheel, takes only the model file and its LICENSE, and checks both SHA-256s. |
 | `publish_model.sh` | Publishes a model as the GitHub Release `model-vN` (maintainers). |
 | `model_gate.py` | May a command model replace the shipped one? Six gates; writes `gate.json`. |
 | `question_gate.py` | The same for a question model. |

@@ -84,6 +84,25 @@ class TestBuildPlan:
         )
         assert dests == [os.path.join(ml, rel)]
 
+    def test_the_speech_detector_shipped_where_the_worker_looks(self, tmp_path):
+        from vimaan_nlu import wake_word
+
+        repo, xp = _fake_repo(tmp_path), _fake_xplane(tmp_path)
+        vad = os.path.join("models", "vad")
+        assert not any(d.endswith(vad) for _, d, _ in ip.build_plan(str(repo), str(xp)))
+        (repo / ip.VAD_MODEL_SUBDIR).mkdir(parents=True)
+        (repo / ip.VAD_MODEL_SUBDIR / "LICENSE").write_text("MIT")
+        # Not fetched (no model file): not shipped.
+        assert not any(d.endswith(vad) for _, d, _ in ip.build_plan(str(repo), str(xp)))
+        (repo / ip.VAD_MODEL_SUBDIR / "silero_vad.jit").write_bytes(b"x")
+        dests = [d for _, d, _ in ip.build_plan(str(repo), str(xp)) if d.endswith(vad)]
+        ml = os.path.join(ip.python_plugins_dir(str(xp)), "ML")
+        rel = os.path.relpath(
+            os.path.dirname(wake_word.DEFAULT_VAD_MODEL),
+            os.path.dirname(os.path.dirname(wake_word.__file__)),
+        )
+        assert dests == [os.path.join(ml, rel)]  # with its LICENSE beside it
+
     def test_specific_model(self, tmp_path):
         repo, xp = _fake_repo(tmp_path), _fake_xplane(tmp_path)
         plan = ip.build_plan(str(repo), str(xp), "v2")

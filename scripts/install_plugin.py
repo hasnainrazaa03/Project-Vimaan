@@ -29,6 +29,10 @@ MODELS_SUBDIR = os.path.join("ML", "models", "vimaan_nlu_model_best")
 # Offline speech model (fetched by scripts/fetch_vosk_model.py). Optional: if
 # it's missing the plugin falls back to Google speech recognition.
 VOSK_MODEL_SUBDIR = os.path.join("ML", "models", "vosk", "vosk-model-small-en-us-0.15")
+# The wake word's speech detector (Silero VAD, MIT; fetched by
+# scripts/fetch_vad_model.py), with its licence. Optional: without it the wake
+# word ends a command by loudness.
+VAD_MODEL_SUBDIR = os.path.join("ML", "models", "vad")
 
 
 def find_latest_model(models_root: str):
@@ -113,6 +117,9 @@ def build_plan(
     vosk_src = os.path.join(repo_root, VOSK_MODEL_SUBDIR)
     if os.path.isdir(vosk_src):
         plan.append((vosk_src, os.path.join(dest_root, VOSK_MODEL_SUBDIR), "tree"))
+    vad_src = os.path.join(repo_root, VAD_MODEL_SUBDIR)
+    if os.path.isfile(os.path.join(vad_src, "silero_vad.jit")):
+        plan.append((vad_src, os.path.join(dest_root, VAD_MODEL_SUBDIR), "tree"))
     return plan
 
 
@@ -156,6 +163,12 @@ def main(argv=None) -> int:
         print(
             "\nNOTE: no offline speech model — Vimaan will use Google (online). "
             "Fetch it with: python scripts/fetch_vosk_model.py"
+        )
+    if not os.path.isfile(os.path.join(REPO_ROOT, VAD_MODEL_SUBDIR, "silero_vad.jit")):
+        print(
+            "\nNOTE: no speech detector — the wake word will end commands by loudness, "
+            "which a built-in mic near loud speakers can defeat. "
+            "Fetch it with: python scripts/fetch_vad_model.py"
         )
     if not args.dry_run:
         print(

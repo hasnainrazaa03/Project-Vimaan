@@ -143,7 +143,7 @@ At start the worker:
 1. Loads the newest command model (`vN`) and the newest question model (`qN`) under `ML/models/vimaan_nlu_model_best/`, quantizes both to int8 (not with the ONNX backend), and runs one warm-up prediction each. Without a `qN`, questions go to the command model's own question intents.
 2. Loads Vosk (`vosk-model-small-en-us-0.15`) with the command grammar, and a second recogniser with the question grammar. If Vosk can't load, it falls back to Google and the plugin logs `stt_fallback`.
 3. Opens the microphone and keeps it open between presses, so each recording starts with the last 300 ms before the key went down.
-4. Starts the wake word spotter, if Vosk loaded and the mic stays open.
+4. Starts the wake word spotter, if Vosk loaded and the mic stays open, with the speech detector if its model is there (the ready message's `wake_end` says which).
 5. Sends `ready`. The plugin then says "Vimaan AI CoPilot ready".
 
 The installer copies only the models it is told to, but it never removes model folders already in X-Plane. Since the worker loads the newest `vN` and `qN` it finds, installing an older version over a newer one does not switch back to it.
@@ -231,7 +231,7 @@ Also once a second, the **autopilot watch** reads the autopilot's modes and logs
 
 **Checklists** (`checklists.py`). "Before landing checklist" runs the `run_checklist` handler. Vimaan reads each item, checks it in the sim, and offers to set a wrong one ("Set landing lights on? Say confirm, or cancel."). Confirm sets it through the same handler and safety rules as saying the command. Items the aircraft lacks are skipped.
 
-**Wake word** (`wake_word.py`). Between presses the worker listens for "hey copilot" with a Vosk grammar of just that phrase. A wake goes to the plugin, which takes it (as if a key were pressed, with a chime) or drops it when busy or speaking. The command that follows, in one breath or after a pause, goes through the same path as a key press. If nothing is said within 4 s of the wake, there is no command. While Vimaan speaks, the plugin mutes the wake word.
+**Wake word** (`wake_word.py`). Between presses the worker listens for "hey copilot" with a Vosk grammar of just that phrase. A wake goes to the plugin, which takes it (as if a key were pressed, with a chime) or drops it when busy or speaking. The command that follows, in one breath or after a pause, goes through the same path as a key press. If nothing is said within 4 s of the wake, there is no command. Where the command starts and ends is decided per 32 ms by a speech detector (`SileroVad`: Silero VAD's model file on the worker's torch, from `scripts/fetch_vad_model.py`), which tells a voice from engine noise; without the model file, by loudness against the background before the phrase. While Vimaan speaks, the plugin mutes the wake word.
 
 **Overlay** (`overlay.py`, `overlay_state.py`). A panel at the top left shows what was heard (live), what the model understood with a confidence bar, what happened, and a short fading history. `overlay_state.py` is a pure state machine fed by the same telemetry events that go to the log. `overlay.py` draws it with XPPython3's ImGui, and falls back to X-Plane's text drawing if ImGui can't load.
 

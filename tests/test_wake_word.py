@@ -407,3 +407,164 @@ def test_nothing_heard_after_a_pause_is_no_command():
     assert out[-1] == {"type": "error", "cmd": "c7", "outcome": "no_command"}
     captured = [m for m in out if m["type"] == "captured"][-1]
     assert captured["after_pause"] is True
+
+
+# ---- the command by a speech detector (Silero VAD, 2026-11-29) -------------
+class FakeVad:
+    """A speech detector that hears a voice only in ``spans`` (seconds from the
+    spotter's reset), whatever is loud: what Silero does with engine noise."""
+
+    def __init__(self, *spans):
+        self.spans = spans
+        self.fed = 0
+        self.resets = 0
+
+    def reset(self):
+        self.fed, self.resets = 0, self.resets + 1
+
+    def feed(self, pcm):
+        start = self.fed // ww.VAD_CHUNK
+        self.fed += len(pcm) // 2
+        out = []
+        for i in range(start, self.fed // ww.VAD_CHUNK):
+            t = (i + 1) * ww.VAD_CHUNK / RATE  # where the chunk ends
+            out.append(any(a <= t <= b for a, b in self.spans))
+        return out
+
+
+def vad_spotter(vad, *results):
+    shared = sorted(results, key=lambda r: r[0])
+    return ww.WakeSpotter(lambda: FakeRec(shared), RATE, vad=vad)
+
+
+def test_a_voice_under_a_louder_background_is_still_the_command():
+    # The 737 through a laptop's speakers into its own mic: background louder
+    # than the voice. By loudness the command is lost; by the detector it is
+    # taken from 0.5 s before the voice (4.6 s) to its end (6.0 s) + 0.3 s.
+    phrase = [w("hey", 3.0, 3.2), w("copilot", 3.2, 3.6)]
+    noise = 8000
+    sound = (quiet(3.0, noise), speech(0.6, 9000), quiet(1.0, noise), speech(1.4, 9000))
+    sound += (quiet(3.0, noise),)
+    loud = run(spotter((4.4, phrase)), *sound)
+    assert not any(isinstance(e, ww.Command) and not e.cut_off for _, e in loud)
+    events = run(vad_spotter(FakeVad((3.0, 3.6), (4.6, 6.0)), (4.4, phrase)), *sound)
+    assert [type(e).__name__ for _, e in events] == ["Wake", "Command"]
+    cmd = events[1][1]
+    assert cmd.with_phrase is False and not cmd.cut_off
+    assert cmd.seconds == pytest.approx(6.0 + 0.3 - 4.1, abs=0.1)
+
+
+def test_the_detectors_late_end_of_copilot_is_not_the_command():
+    # It lets go 0.2 s after "copilot" ends (3.6 s): without the skip that read
+    # as the command starting, and the pause then ended it before the command.
+    phrase = [w("hey", 3.0, 3.2), w("copilot", 3.2, 3.6)]
+    vad = FakeVad((3.0, 3.8), (4.8, 6.0))
+    sound = (quiet(3.0), speech(0.6), quiet(1.2), speech(1.2), quiet(3.0))
+    events = run(vad_spotter(vad, (4.4, phrase)), *sound)
+    cmd = events[1][1]
+    assert isinstance(cmd, ww.Command) and cmd.with_phrase is False
+    assert cmd.seconds == pytest.approx(6.0 + 0.3 - 4.3, abs=0.1)  # all of the command
+
+
+def test_with_the_detector_nothing_said_is_still_no_command():
+    phrase = [w("hey", 3.0, 3.2), w("copilot", 3.2, 3.6)]
+    vad = FakeVad((3.0, 3.6))
+    events = run(vad_spotter(vad, (4.4, phrase)), quiet(3.0, 6000), speech(0.6), quiet(6.0, 6000))
+    assert [e for _, e in events][1:] == [ww.NO_COMMAND]
+    s = vad_spotter(vad, (4.4, phrase))
+    s.reset()
+    assert vad.resets >= 2  # a reset starts the detector afresh too
+
+
+class FakeTorch:
+    """Just enough of torch for SileroVad, in plain Python (CI has no numpy or
+    torch): a model giving ``probs`` in turn and noting each chunk's length."""
+
+    int16 = "int16"
+
+    def __init__(self, probs, fail=False):
+        self.probs, self.fail, self.calls = list(probs), fail, []
+        outer = self
+
+        class Model:
+            def eval(self):
+                return self
+
+            def reset_states(self):
+                outer.calls.append("reset")
+
+            def __call__(self, x, rate):
+                outer.calls.append(len(x))
+                return outer.probs.pop(0)
+
+        class Jit:
+            @staticmethod
+            def load(path):
+                if outer.fail:
+                    raise RuntimeError("no torch here")
+                return Model()
+
+        self.jit = Jit()
+
+    @staticmethod
+    def frombuffer(buf, dtype):
+        samples = len(buf) // 2
+
+        class Samples:
+            def float(self):
+                return self
+
+            def __truediv__(self, scale):
+                return self
+
+            def __len__(self):
+                return samples
+
+        return Samples()
+
+    @staticmethod
+    def no_grad():
+        import contextlib
+
+        return contextlib.nullcontext()
+
+
+def test_silero_in_32_ms_chunks_with_hysteresis(tmp_path):
+    torch = FakeTorch([0.6, 0.4, 0.3, 0.45, 0.55])
+    vad = ww.SileroVad(str(tmp_path / "m.jit"), torch=torch)
+    chunk = ww.VAD_CHUNK * 2
+    assert vad.feed(b"\x00" * (chunk + 100)) == [True]  # 0.6: speech; 100 bytes wait
+    assert vad.feed(b"\x00" * (chunk - 100)) == [True]  # 0.4: still speech (above 0.35)
+    assert vad.feed(b"\x00" * chunk * 3) == [False, False, True]  # 0.3 off; 0.45 not yet; 0.55 on
+    assert [c for c in torch.calls if c != "reset"] == [ww.VAD_CHUNK] * 5
+    vad.reset()
+    assert torch.calls[-1] == "reset" and vad.feed(b"\x00" * 10) == []
+
+
+def test_without_the_model_the_loudness_rule_stands(tmp_path, monkeypatch):
+    assert ww.load_vad(str(tmp_path / "missing.jit")) is None
+    model = tmp_path / "silero_vad.jit"
+    model.write_bytes(b"x")
+    monkeypatch.setattr(ww, "SileroVad", lambda path: (_ for _ in ()).throw(RuntimeError("torch")))
+    assert ww.load_vad(str(model)) is None
+
+    class Vosk:
+        @staticmethod
+        def KaldiRecognizer(*args):
+            class Rec(FakeRec):
+                def SetWords(self, on):
+                    pass
+
+            return Rec([])
+
+    assert ww.vosk_spotter(object(), vosk=Vosk()).vad is None
+    assert ww.vosk_spotter(object(), vosk=Vosk(), vad=FakeVad()).vad is not None
+
+
+def test_the_shipped_detector_if_fetched():
+    # The real model (scripts/fetch_vad_model.py) and torch, when both are here.
+    pytest.importorskip("torch")
+    vad = ww.load_vad()
+    if vad is None:
+        pytest.skip("no speech detector model fetched")
+    assert vad.feed(b"\x00" * ww.VAD_CHUNK * 2 * 10) == [False] * 10  # silence is not speech

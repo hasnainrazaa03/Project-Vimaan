@@ -6,7 +6,7 @@ A snapshot of what Project Vimaan does today (November 2026). How to set it up a
 
 - **Talk key** (hold `Z`, or a yoke button bound to `vimaan/push_to_talk`) for commands.
 - **Question key** (hold `Shift`+`Z`, or `vimaan/ask`): only ever answered, never acted on.
-- **Wake word** "hey copilot", in one breath or after a pause; on by default, with a chime.
+- **Wake word** "hey copilot", in one breath or after a pause; on by default, with a chime. A speech detector (Silero VAD) finds where the command starts and ends, so a laptop's own microphone near loud speakers still works.
 - **Offline speech recognition** (Vosk), decoded while you speak against a grammar of cockpit words (a command grammar and a question grammar), so the reply comes a few hundred milliseconds after you stop.
 - Spoken numbers as pilots say them: "two seven zero", "one five thousand", "one two one decimal five", "flight level three five zero", "niner".
 - One command at a time: two in one breath are refused.

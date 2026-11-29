@@ -46,7 +46,12 @@ reason.
   command is decoded with the phrase's words added to the grammar and the
   phrase then taken off; after a pause it is decoded alone, as on the talk
   key. It needs this backend and the mic open between presses
-  (`VIMAAN_MIC_PREROLL_MS` above 0); with Google it is off.
+  (`VIMAAN_MIC_PREROLL_MS` above 0); with Google it is off. Where the
+  command starts and ends is found by a speech detector, Silero VAD (MIT,
+  2.2 MB, `scripts/fetch_vad_model.py`, run on the worker's torch), not by
+  loudness: through a laptop's own microphone the sim's speakers made the
+  background as loud as the voice or louder, and loudness lost the command.
+  Without the model file it falls back to loudness (`--no-vad` forces it).
 
 **Real voice** (first A330 flight, 33 labelled commands, replayed with
 `python scripts/stt_benchmark.py`; the grammar then had about 145 words):

@@ -34,12 +34,20 @@ It ends once ``QUIET_END_SEC`` pass with no speech; nothing said within
 
 Times are counted in samples fed, not by the clock, so a file played through
 it (the test bridge) behaves as the microphone does.
+
+With a speech detector (:class:`SileroVad`, 2026-11-29) speech is what the
+detector says is a voice, not what is loud. Through a laptop's own microphone
+X-Plane's speakers made the background as loud as the voice, and in a 737
+louder: by loudness every command was then lost (0 of 126 on the bench,
+~/Vimaan_Logs/measuring/wake_vad), with the detector 111 of 126, and as good
+as loudness everywhere else. Without the model file the loudness rule stands.
 """
 
 from __future__ import annotations
 
 import json
 import math
+import os
 import struct
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -76,6 +84,17 @@ TAIL_SEC = 0.3
 PAUSE_SEC = 0.4
 LEAD_SEC = 0.5
 SAMPLE_WIDTH = 2
+# The speech detector (Silero VAD, MIT licence; scripts/fetch_vad_model.py).
+DEFAULT_VAD_MODEL = os.path.join(
+    os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "models", "vad", "silero_vad.jit"
+)
+VAD_CHUNK = 512  # samples at 16 kHz (32 ms): Silero's window
+VAD_ON, VAD_OFF = 0.5, 0.35  # speech from 0.5, until below 0.35 (Silero's own defaults)
+# The detector calls speech a little late and lets go late, so the end of
+# "copilot" read as the command starting, and a pause after it then ended the
+# command (the first bench run lost every command said after a pause). This
+# long after "copilot" it is neither speech nor quiet.
+VAD_IGNORE_SEC = 0.25
 
 
 @dataclass(frozen=True)
@@ -140,6 +159,52 @@ def frame_rms(pcm: bytes) -> float:
     return math.sqrt(sum(s * s for s in samples) / n)
 
 
+class SileroVad:
+    """Speech or not, per 32 ms, by Silero VAD: only the TorchScript model file
+    is loaded, with the torch the voice worker already has. ``torch`` is
+    injectable for tests; loading raises if the file or torch is missing."""
+
+    def __init__(self, path: str = DEFAULT_VAD_MODEL, torch: Any = None) -> None:
+        if torch is None:
+            import torch as torch_module  # deferred: the worker's own
+
+            torch = torch_module
+        self.torch = torch
+        self.model = torch.jit.load(path)
+        self.model.eval()
+        self.reset()
+
+    def reset(self) -> None:
+        self.model.reset_states()
+        self._pending = b""
+        self._speaking = False
+
+    def feed(self, pcm: bytes) -> list[bool]:
+        """New 16-bit mono sound at 16 kHz; speech or not for each whole 32 ms."""
+        data = self._pending + pcm
+        n = VAD_CHUNK * SAMPLE_WIDTH
+        out = []
+        with self.torch.no_grad():
+            for i in range(0, len(data) - n + 1, n):
+                chunk = self.torch.frombuffer(bytearray(data[i : i + n]), dtype=self.torch.int16)
+                p = float(self.model(chunk.float() / 32768.0, 16000))
+                self._speaking = p >= (VAD_OFF if self._speaking else VAD_ON)
+                out.append(self._speaking)
+        self._pending = data[len(data) - len(data) % n :]
+        return out
+
+
+def load_vad(path: str = DEFAULT_VAD_MODEL) -> SileroVad | None:
+    """The speech detector, or None (no model file, no torch): then the wake
+    word ends a command by loudness, as before."""
+    if not os.path.isfile(path):
+        return None
+    try:
+        return SileroVad(path)
+    except Exception:  # noqa: BLE001 - any failure: the loudness rule instead
+        return None
+
+
 class WakeSpotter:
     """Feed it the open microphone's sound between presses; it returns what
     happened: a :class:`Wake`, then a :class:`Command` or ``NO_COMMAND``."""
@@ -149,11 +214,15 @@ class WakeSpotter:
         make_recognizer: Callable[[], Any],
         sample_rate: int = 16_000,
         min_conf: float = MIN_CONF,
+        vad: Any = None,
     ) -> None:
         self.make_recognizer = make_recognizer
         self.sample_rate = sample_rate
         self.min_conf = min_conf
         self.frame = int(FRAME_SEC * sample_rate)
+        # Speech by a detector (SileroVad: feed(pcm) -> a flag per VAD_CHUNK),
+        # or None: by loudness against the background.
+        self.vad = vad
         self.reset()
 
     def reset(self) -> None:
@@ -163,6 +232,10 @@ class WakeSpotter:
         self._buf = bytearray()  # the last KEEP_SEC of them
         self._buf_start = 0  # the sample _buf starts at
         self._command: dict[str, Any] | None = None
+        self._speech: list[bool] = []  # the detector's flags, one per VAD_CHUNK
+        self._speech_start = 0  # the chunk _speech starts at
+        if self.vad is not None:
+            self.vad.reset()
 
     @property
     def in_command(self) -> bool:
@@ -175,10 +248,16 @@ class WakeSpotter:
             return out
         self._buf += pcm
         self._fed += len(pcm) // SAMPLE_WIDTH
+        if self.vad is not None:
+            self._speech += self.vad.feed(pcm)
         excess = len(self._buf) // SAMPLE_WIDTH - int(KEEP_SEC * self.sample_rate)
         if excess > 0:
             del self._buf[: excess * SAMPLE_WIDTH]
             self._buf_start += excess
+            drop = self._buf_start // VAD_CHUNK - self._speech_start
+            if drop > 0:  # flags as old as the sound kept
+                del self._speech[:drop]
+                self._speech_start += drop
         # A command in hand ends first: a result in the same sound may be the
         # next wake.
         if self._command is not None:
@@ -221,17 +300,36 @@ class WakeSpotter:
         floor = sorted(rms)[int(len(rms) * FLOOR_PERCENTILE)] if rms else 0.0
         return max(SPEECH_RMS_MIN, SPEECH_OVER_FLOOR * floor)
 
+    def _is_speech(self, cmd: dict[str, Any], s: int) -> bool | None:
+        """The 20 ms frame at sample ``s``: speech, quiet, or None (neither:
+        the detector's late end of "copilot")."""
+        if self.vad is None:
+            recent = cmd.setdefault("recent", [])
+            recent.append(frame_rms(self._slice(s, s + self.frame)))
+            del recent[:-SMOOTH_FRAMES]
+            return sum(recent) / len(recent) >= cmd["threshold"]
+        if s < cmd["from"] + int(VAD_IGNORE_SEC * self.sample_rate):
+            return None
+        i = (s + self.frame) // VAD_CHUNK - 1 - self._speech_start  # the chunk it ends in
+        return bool(0 <= i < len(self._speech) and self._speech[i])
+
     def _scan(self) -> None:
-        """Each whole 20 ms frame since the last look: speech, or not, by its
-        loudness over the last ``SMOOTH_FRAMES`` frames."""
+        """Each whole 20 ms frame since the last look: speech, or not, by the
+        speech detector, or else by its loudness over the last
+        ``SMOOTH_FRAMES`` frames."""
         cmd = self._command
         assert cmd is not None
         s = cmd["scanned"]
-        recent = cmd.setdefault("recent", [])
         while s + self.frame <= self._fed:
-            recent.append(frame_rms(self._slice(s, s + self.frame)))
-            del recent[:-SMOOTH_FRAMES]
-            if sum(recent) / len(recent) >= cmd["threshold"]:
+            if self.vad is not None and (
+                (s + self.frame) // VAD_CHUNK - self._speech_start > len(self._speech)
+            ):
+                break  # its 32 ms not with the detector yet: the next feed
+            speech = self._is_speech(cmd, s)
+            if speech is None:
+                s += self.frame
+                continue
+            if speech:
                 pause = cmd["quiet"] >= PAUSE_SEC * self.sample_rate
                 if cmd["after_pause"] is None and cmd["spoke"] is None and pause:
                     cmd["after_pause"] = s
@@ -272,8 +370,11 @@ class WakeSpotter:
         return bytes(self._buf[a:b])
 
 
-def vosk_spotter(model: Any, sample_rate: int = 16_000, vosk: Any = None) -> WakeSpotter:
-    """A spotter on a loaded ``vosk.Model`` (the worker's own, shared)."""
+def vosk_spotter(
+    model: Any, sample_rate: int = 16_000, vosk: Any = None, vad: Any = None
+) -> WakeSpotter:
+    """A spotter on a loaded ``vosk.Model`` (the worker's own, shared), with
+    the speech detector ``vad`` (:func:`load_vad`) when there is one."""
     if vosk is None:
         import vosk as vosk_module  # deferred: optional dependency
 
@@ -284,7 +385,7 @@ def vosk_spotter(model: Any, sample_rate: int = 16_000, vosk: Any = None) -> Wak
         rec.SetWords(True)
         return rec
 
-    return WakeSpotter(make, sample_rate)
+    return WakeSpotter(make, sample_rate, vad=vad)
 
 
 def chime_pcm(sample_rate: int = 16_000) -> bytes:

@@ -67,6 +67,8 @@ scripts/fetch_model.sh q2         # question model
 
 # The offline speech model (Vosk small English, ~40 MB)
 python scripts/fetch_vosk_model.py
+# The wake word's speech detector (Silero VAD, 2.2 MB)
+python scripts/fetch_vad_model.py
 ```
 
 Then set up X-Plane's Python and install the plugin:
@@ -79,7 +81,7 @@ Then set up X-Plane's Python and install the plugin:
    # --dry-run to preview
    ```
 
-   This copies the plugin, the runtime `vimaan_nlu` package, both models and the Vosk model into `Resources/plugins/PythonPlugins/`.
+   This copies the plugin, the runtime `vimaan_nlu` package, both models, the Vosk model and the speech detector into `Resources/plugins/PythonPlugins/`.
 3. **Start X-Plane.** Load an aircraft; Vimaan says **"ready"** when its voice worker has loaded (about 20–30 s).
 
 If something doesn't work, the session logs are in `~/Vimaan_Logs/` (summarise one with `python scripts/vimaan_log_report.py`).
@@ -183,9 +185,9 @@ Say **"before takeoff checklist"** (or after takeoff, approach, before landing, 
 
 ### Wake word
 
-Say **"hey copilot"** and then the command, in one breath ("hey copilot, gear down") or after a pause: a short chime says Vimaan heard it. The command goes through the same rules as one on the talk key: one command at a time, the safety holds, the refusals. The wake word is on by default and listens only between presses, never while Vimaan itself is speaking. Nothing said within 4 s of the wake is no command at all. Switch it off and on with **Vimaan: the wake word on/off** (`vimaan/toggle_wake_word`), or start with `VIMAAN_WAKE_WORD=0`. The talk keys work as before. It uses the offline recogniser (Vosk) and the microphone already open between presses, so it needs nothing more; every wake is logged, taken or not ([docs/PHASE_PLAN.md](docs/PHASE_PLAN.md), "L.5 Wake word").
+Say **"hey copilot"** and then the command, in one breath ("hey copilot, gear down") or after a pause: a short chime says Vimaan heard it. The command goes through the same rules as one on the talk key: one command at a time, the safety holds, the refusals. The wake word is on by default and listens only between presses, never while Vimaan itself is speaking. Nothing said within 4 s of the wake is no command at all. Switch it off and on with **Vimaan: the wake word on/off** (`vimaan/toggle_wake_word`), or start with `VIMAAN_WAKE_WORD=0`. The talk keys work as before. It uses the offline recogniser (Vosk) and the microphone already open between presses; every wake is logged, taken or not ([docs/PHASE_PLAN.md](docs/PHASE_PLAN.md), "L.5 Wake word").
 
-> With the laptop's **built-in microphone** and the sim loud through its **speakers**, the wake word can lose the command after "hey copilot" (the talk key still works). A headset avoids it; a fix is in progress.
+Where the command after "hey copilot" starts and ends is found by a **speech detector** (Silero VAD), which tells a voice from engine noise. It matters with a laptop's **built-in microphone** and the sim through its **speakers**: there the background can be louder than your voice, and judging by loudness lost every command; the detector keeps them. Without its model file (`scripts/fetch_vad_model.py`) the wake word falls back to loudness, which works with a headset.
 
 ---
 
@@ -334,6 +336,7 @@ Released under the [MIT License](LICENSE) © 2026 Hasnain Raza, Aryan Shukla, Vy
 Downloaded separately and not part of this repository:
 
 - **Vosk** `vosk-model-small-en-us-0.15` (offline speech recognition): Apache 2.0, Alpha Cephei.
+- **Silero VAD** 6.3 (the wake word's speech detector; only its model file is used): MIT, Silero Team. Its licence is shipped beside the model.
 - **DistilBERT** `distilbert-base-uncased` (the base of Vimaan's models): Apache 2.0, Hugging Face.
 
 > Project Vimaan is for **flight simulation only**. It is not certified avionics and must never be used for real-world flight operations.
