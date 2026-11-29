@@ -6,23 +6,49 @@
 # Weights live ONLY locally (ML/models/** is gitignored) and are distributed
 # via GitHub Releases instead of Git LFS — see docs/MODEL_DISTRIBUTION.md.
 #
-# Usage:  scripts/publish_model.sh <version>     e.g. scripts/publish_model.sh v10
-# Requires: gh (authenticated), tar.
+# Usage:  scripts/publish_model.sh <version> [notes.md]
+#         e.g. scripts/publish_model.sh v28 notes-v28.md
+# Requires: gh (authenticated), tar, python3.
+#
+# The archive is packed from a copy whose train_manifest.json has its local
+# paths made relative to the repo: the trainer records absolute paths, with the
+# machine's user name in them, and the release is public. The model files are
+# packed unchanged. Publish a question model (qN) before its command model (vN),
+# so the command model is the release marked "Latest".
 set -euo pipefail
 
-VERSION="${1:?usage: publish_model.sh <version, e.g. v10>}"
+VERSION="${1:?usage: publish_model.sh <version, e.g. v28> [notes.md]}"
+NOTES="${2:-}"
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 MODELS_PARENT="$REPO_ROOT/ML/models/vimaan_nlu_model_best"
 MODEL_DIR="$MODELS_PARENT/$VERSION"
 
 [ -d "$MODEL_DIR" ] || { echo "error: model dir not found: $MODEL_DIR" >&2; exit 1; }
 
+case "$VERSION" in
+  q*) KIND="question model" ;;
+  *) KIND="command model" ;;
+esac
 TAG="model-$VERSION"
 TMP="$(mktemp -d)"
+trap 'rm -r "$TMP"' EXIT
 ARCHIVE="$TMP/vimaan-nlu-$VERSION.tar.gz"
 
 echo "Packing $MODEL_DIR"
-tar -czf "$ARCHIVE" -C "$MODELS_PARENT" "$VERSION"
+cp -Rp "$MODEL_DIR" "$TMP/$VERSION"
+if [ -f "$TMP/$VERSION/train_manifest.json" ]; then
+  python3 - "$TMP/$VERSION/train_manifest.json" "$REPO_ROOT/" <<'EOF'
+import sys
+path, root = sys.argv[1], sys.argv[2]
+text = open(path).read()
+open(path, "w").write(text.replace(root, ""))
+EOF
+fi
+if grep -rq "$HOME" "$TMP/$VERSION" --include='*.json'; then
+  echo "error: a local path is still in the model's metadata; not publishing" >&2
+  exit 1
+fi
+tar -czf "$ARCHIVE" -C "$TMP" "$VERSION"
 echo "Archive: $ARCHIVE ($(du -h "$ARCHIVE" | cut -f1))"
 
 if gh release view "$TAG" >/dev/null 2>&1; then
@@ -30,8 +56,11 @@ if gh release view "$TAG" >/dev/null 2>&1; then
   gh release upload "$TAG" "$ARCHIVE" --clobber
 else
   echo "Creating release $TAG."
-  gh release create "$TAG" "$ARCHIVE" \
-    --title "Vimaan NLU model $VERSION" \
-    --notes "Joint intent+slot DistilBERT checkpoint ($VERSION). Install with: scripts/fetch_model.sh $VERSION"
+  if [ -n "$NOTES" ]; then
+    gh release create "$TAG" "$ARCHIVE" --title "Vimaan $KIND $VERSION" --notes-file "$NOTES"
+  else
+    gh release create "$TAG" "$ARCHIVE" --title "Vimaan $KIND $VERSION" \
+      --notes "Vimaan's $KIND ($VERSION). Install with: scripts/fetch_model.sh $VERSION"
+  fi
 fi
 echo "Done: $TAG"

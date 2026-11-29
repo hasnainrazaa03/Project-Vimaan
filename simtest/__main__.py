@@ -263,7 +263,7 @@ def _model_lacks(checklist: str, state: dict) -> str | None:
             return None
         return (
             "no question model is loaded (install one first: "
-            "scripts/install_plugin.py --question-model q1)"
+            "scripts/install_plugin.py --question-model q2)"
         )
     known = state.get("model_intents")
     needs = {

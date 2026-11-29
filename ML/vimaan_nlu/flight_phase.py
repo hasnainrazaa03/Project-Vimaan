@@ -5,8 +5,9 @@ datarefs and feeds it to a :class:`PhaseTracker`; recorded samples can be
 replayed through a fresh tracker (:func:`replay`) to check or tune it without
 the sim.
 
-Observe only: nothing acts on the phase yet. Safety rules, callouts and
-answers that read it come later, each with the owner's approval.
+The safety rules (gear up on an approach, speed brake on the takeoff roll),
+the callouts, the checklist suggestions and the "what phase of flight" answer
+read it (Phase F.3/F.4, each approved by the owner).
 
 Phases
 ------

@@ -27,7 +27,7 @@ Last updated 2026-11-21.
 | T4 | Tier 4: questions (read-only) → **v26 + question model q2** | ✅ closed 2026-11-19: runner in the sim on four aircraft (q1 143/144, the miss a moving EGT; q2 148/148 with the phase question); the owner's real-voice check passed (46 of 50 right first time, none acted on) | #64–#70, #76 |
 | F | Flight context: phase of flight and envelope margins, every second; safety rules and callouts read it | ✅ closed 2026-11-19: tracker and margins flown on four aircraft (takeoff, landing, go-around, restart); the three phase rules held in the sim, the callouts quiet but for one real flap-speed call; "what phase of flight" answered (q2) | #71–#76, #84 |
 | C | Conversational copilot: free speech answered and acted on through the same handlers, safety rules and read-backs | ⬜ the last phase: a local model only, no cost per use (owner, 2026-11-21) | |
-| L | Later: relative commands (L.1 → **v27**), two commands in one breath, checklists, add-on aircraft profiles | 🟡 L.1 ✅ closed 2026-11-21: v27 installed (gate 4 by the owner's exception); relative checklist in the sim on four aircraft; the owner's recorded voice 77/77 in the sim (74 of 76 heard word for word, none acted on wrongly). Next in L (owner, 2026-11-21): all of it, L.2–L.5 below | #85–#91 |
+| L | Later: relative commands (L.1 → **v27**), more aircraft (L.2), two commands in one breath (L.3), checklists (L.4 → **v28**), wake word (L.5), add-on aircraft profiles | 🟡 L.1 ✅ closed 2026-11-21 (v27; the owner's recorded voice 77/77 in the sim). L.2 ✅ five more default aircraft (C172, SR22, Citation X, MD-82, SF50) flown with every scenario, engine starts profiled; the Zibo 737 parked by the owner. L.3.1 ✅ two commands refused ("One command at a time"); L.3.2 (doing both) deferred by the owner 2026-11-27. L.4 ✅ closed 2026-11-26 (v28; the owner's voice 90/90). L.5 ✅ closed 2026-11-26 ("hey copilot", the owner's voice 144/145). Readiness sweep 2026-11-27/29: every scenario on nine aircraft; X-Plane's trim-only altitude hold found and warned about; "what's" added to the grammars; v28 and q2 published as GitHub Releases | #85–#91, #94–#127 |
 
 Measured so far (in-sim, Vosk): speech end → action **p50 330 ms**;
 recognition 2–3 ms; model ~11 ms; 0 frame stalls. Real-voice benchmark
@@ -1809,6 +1809,10 @@ designs come later in this document.
       | Citation X | 32/32 | 30/30 | 33/33 | not yet (engine start) |
       | MD-82 | 33/33 | 32/32 | 33/33 | not yet |
       | SF50 | 30/30 | 18/20: crashed | 31/31 | not yet |
+
+      Restart since (the jets' starts profiled, #103): in the readiness sweep
+      (voice, 2026-11-28) C172 29/29, SR22 29/29, Citation X 36/36, MD-82
+      37/37, SF50 34/34 (and the A330 39/39); every step passed.
 
       The SF50's landing passed 28/28 earlier the same day; in the last run
       it porpoised on the glideslope (the runner's throttle hold against its

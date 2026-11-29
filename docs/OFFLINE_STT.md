@@ -19,15 +19,37 @@ reason.
 - **Streaming.** Audio is fed to the recogniser while you hold the key, so on
   release only the final bit is decoded: 2–5 ms, versus ~460 ms (p50) for a
   Google round trip in-sim.
-- **Grammar.** Vosk may only output the ~145 words in
-  [`ML/vimaan_nlu/command_words.txt`](../ML/vimaan_nlu/command_words.txt)
-  plus `[unk]`. That file is generated from the training schema by
-  `python scripts/build_stt_vocabulary.py`; a test fails if it is stale.
-  Out-of-grammar speech becomes `[unk]` (dropped), so chatter doesn't turn
-  into commands.
+- **Two grammars.** Vosk may only output the entries of a grammar, plus
+  `[unk]`:
+  - [`ML/vimaan_nlu/command_words.txt`](../ML/vimaan_nlu/command_words.txt)
+    (313 entries on 2026-11-29) on the talk key, and for the command after
+    the wake word;
+  - [`ML/vimaan_nlu/question_words.txt`](../ML/vimaan_nlu/question_words.txt)
+    (318) on the question key (Shift+Z), and for a question heard on the talk
+    key, which is decoded again with it.
+
+  An entry is a word, or one of a few terms held whole ("anti ice", "fuel
+  pump"). Both files are generated from the commands table
+  (`ML/vimaan_nlu/commands.py`) by `python scripts/build_stt_vocabulary.py`
+  (`--check` exits 1 if either is out of date); a test fails if they are
+  stale. Since #126 (2026-11-29) the builder keeps contractions: "what's" is
+  in both grammars and "how's" in the question grammar, while "let's",
+  "that's" and "i'm" are left out ("let's" crept into garbled commands).
+  The command grammar keeps only the question words it always had (is, are,
+  what, what's, how): more of them made commands worse ("flight level"
+  heard as "light level"). Out-of-grammar speech becomes `[unk]` (dropped),
+  so chatter doesn't turn into commands.
+- **The wake word** ("hey copilot", phase L.5) also runs Vosk, on the open
+  microphone between presses, with a grammar of just the phrase and `[unk]`
+  ([`ML/vimaan_nlu/wake_word.py`](../ML/vimaan_nlu/wake_word.py)): a wake
+  needs both words at 0.95 confidence or more. Said in one breath, the
+  command is decoded with the phrase's words added to the grammar and the
+  phrase then taken off; after a pause it is decoded alone, as on the talk
+  key. It needs this backend and the mic open between presses
+  (`VIMAAN_MIC_PREROLL_MS` above 0); with Google it is off.
 
 **Real voice** (first A330 flight, 33 labelled commands, replayed with
-`python scripts/stt_benchmark.py`):
+`python scripts/stt_benchmark.py`; the grammar then had about 145 words):
 
 | Recogniser | Right command | Time after key-up |
 | --- | --- | --- |
@@ -54,21 +76,28 @@ and slots end to end, through the v11 model:
 
 ## Setup
 
+The README's [quick start](../README.md#quick-start-from-a-fresh-clone) has
+the whole sequence. For speech:
+
 ```bash
 python scripts/fetch_vosk_model.py      # ~40 MB, SHA-256 checked -> ML/models/vosk/
-python scripts/install_plugin.py --xplane "<X-Plane 12>"   # ships the model too
+python scripts/install_plugin.py --xplane "<X-Plane 12>" --model v28 --question-model q2   # ships the Vosk model too
 ```
 
-and `vosk` in XPPython3's Python (see [IN_SIM_TESTING.md](IN_SIM_TESTING.md)
-§2 for installing packages there on Apple Silicon).
+Both grammar files ship inside `vimaan_nlu`. Without `--question-model` no
+question model is installed. You also need `vosk` in XPPython3's Python (see
+[IN_SIM_TESTING.md](IN_SIM_TESTING.md) §2 for installing packages there on
+Apple Silicon).
 
 ## Saved audio and the benchmark
 
 Each command's audio is saved to `~/Vimaan_Logs/audio/<session>_<cmd>.wav`
 (16 kHz mono, ~32 KB per second, stops at 500 MB). The file name joins it to
 that session's `events.jsonl`, which holds the transcript and outcome. These
-recordings are how recognisers are compared on real voices (Track S3 in
-[PHASE_PLAN.md](PHASE_PLAN.md)). Turn off with `VIMAAN_SAVE_AUDIO=0`.
+recordings are how recognisers are compared on real voices ("Phase S" and
+"G.5" under "Phase G" in [PHASE_PLAN.md](PHASE_PLAN.md)). Turn off with
+`VIMAAN_SAVE_AUDIO=0`. What the wake word hears between presses is not
+saved; the command after a wake is, like a pressed one.
 
 Each recording starts with 300 ms from before the key went down (the mic stays
 open; `VIMAAN_MIC_PREROLL_MS`, 0 = open on each press). The saved WAV includes
@@ -80,6 +109,30 @@ python scripts/stt_benchmark.py --seed-labels   # Google's guess for new clips -
 # review ~/Vimaan_Logs/audio/labels.jsonl: fix what was actually said
 python scripts/stt_benchmark.py --backends vosk,vosk-open,google
 ```
+
+## Why Vosk stays (G.5, 2026-11-21)
+
+Phase G's recogniser comparison put offline candidates through the same
+harness as Vosk, judged by the action the plugin would take with v27: the
+owner's 118 clips, a held-out 57, 22 recordings, and 3,500 lone words.
+
+| Recogniser | Owner's 118 (right / refused / wrong) | After key-up (median) |
+| --- | --- | --- |
+| **Vosk + command grammar** (shipped) | 88 / 28 / 2 | 1.3 ms |
+| Whisper small.en | 92 / 26 / 0 | 1.4 s |
+| Whisper base.en | 80 / 36 / 2 | 0.37 s |
+| NVIDIA Parakeet TDT 0.6B v2 | 82 / 33 / 3 | 86 ms |
+| Moonshine base | 39 / 76 / 3 | 20 ms |
+| Zipformer, streaming (sherpa-onnx) | 31 / 85 / 2 | 12 ms |
+| Vosk, no grammar | 53 / 54 / 11 | 2.6 ms |
+
+Only Whisper small beat Vosk on the owner's clips, and it did worse on the
+held-out set (4 wrong) and adds 1.4 s. Every other recogniser adds delay
+after key-up too (the offline ones start decoding only when the key is
+released), so the owner's decision was that **Vosk stays** ("I don't want
+lag to increase"). Two recognisers having to agree (G.6) was measured and
+not built. The full table and notes: "G.5" under "Phase G" in
+[PHASE_PLAN.md](PHASE_PLAN.md).
 
 ## Other backends
 

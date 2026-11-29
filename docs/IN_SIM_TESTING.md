@@ -4,9 +4,20 @@ How to get Vimaan running inside X-Plane for the first time, and how to read
 what happened afterwards. Every step leaves a trace in `~/Vimaan_Logs/`, so a
 failure at any point can be diagnosed from the logs alone.
 
-Verified environment: X-Plane **12.4.3** (Steam, Apple Silicon/Metal) on an
-M-series Mac. X-Plane's `Info.plist` declares microphone access for plugins,
-so macOS will ask for permission once on first use.
+**macOS only.** Vimaan has been developed and tested only on macOS (Apple
+Silicon), and every path and command here is a macOS one: Steam's X-Plane
+folder under `~/Library/Application Support`, XPPython3's `mac_x64` Python,
+the quarantine flag, macOS `say` for the test voices. On Windows or Linux it
+is untested (README, "Platform notes").
+
+Verified environment: X-Plane **12.4.4** (Steam, Apple Silicon/Metal) with
+XPPython3 4.7.1 on an M-series Mac. X-Plane's `Info.plist` declares
+microphone access for plugins, so macOS will ask for permission once on
+first use.
+
+From a fresh clone, start with the README's
+[quick start](../README.md#quick-start-from-a-fresh-clone): it fetches the
+models and sends you here for sections 1 and 2.
 
 ---
 
@@ -51,10 +62,15 @@ PY="<X-Plane 12>/Resources/plugins/XPPython3/mac_x64/python3.12/bin/python3.12"
 >
 > ```bash
 > SP="<X-Plane 12>/Resources/plugins/XPPython3/mac_x64/python3.12/lib/python3.12/site-packages"
-> python3.12 -m pip install --target /tmp/xpp3_site torch "transformers>=5.9,<6" \
->     "tokenizers>=0.21,<0.23" safetensors numpy SpeechRecognition sounddevice soundfile word2number==1.1
+> python3.12 -m pip install --target /tmp/xpp3_site "torch>=2.6,<3" "transformers>=5.9,<6" \
+>     "tokenizers>=0.21,<0.23" safetensors "numpy>=1.26,<3" "SpeechRecognition>=3.10,<4" \
+>     "sounddevice>=0.4" "soundfile>=0.12" "vosk>=0.3.44,<0.4" word2number==1.1
 > rsync -a /tmp/xpp3_site/ "$SP/"      # do NOT exclude nested bin/ — torch/bin is required
 > ```
+>
+> The version ranges are `requirements.txt`'s. Leave out `vosk` and speech
+> recognition falls back to Google (online), which also turns off the wake
+> word.
 >
 > The bundled `charset_normalizer` 3.3.2 is also x86_64-only (breaks
 > `import requests` on arm64); replace it with
@@ -63,24 +79,35 @@ PY="<X-Plane 12>/Resources/plugins/XPPython3/mac_x64/python3.12/bin/python3.12"
 No PyAudio, Homebrew or compiler is needed: microphone capture uses
 `sounddevice`, whose wheel bundles PortAudio.
 
-If anything is missing, the plugin still loads, says *"Vimaan could not load
-its Python packages"*, and logs a `dependency_missing` event naming exactly
-which import failed. A missing `sounddevice` only disables the microphone
-(`microphone_unavailable`); the self-test still works.
+If anything is missing, the plugin still loads, but its voice worker can't:
+Vimaan says *"Vimaan could not load its model. Check the log."* and logs a
+`worker_fatal` event with the failed import and its traceback. A missing
+`sounddevice` only disables the microphone (the `mic` field of the
+`model_load` event holds the error, and a press answers "Microphone error");
+the self-test still works.
 
 ## 3. Install the plugin
 
+With X-Plane closed:
+
 ```bash
 X="$HOME/Library/Application Support/Steam/steamapps/common/X-Plane 12"
-python scripts/check_xplane_refs.py --xplane "$X"      # every dataref/command exists
+scripts/fetch_model.sh v28                             # command model (GitHub Release model-v28)
+scripts/fetch_model.sh q2                              # question model (model-q2)
 python scripts/fetch_vosk_model.py                     # offline speech model (once)
-python scripts/install_plugin.py --xplane "$X" --dry-run
-python scripts/install_plugin.py --xplane "$X"
+python scripts/check_xplane_refs.py --xplane "$X"      # every dataref/command exists
+python scripts/install_plugin.py --xplane "$X" --model v28 --question-model q2 --dry-run
+python scripts/install_plugin.py --xplane "$X" --model v28 --question-model q2
 ```
 
-This copies the plugin, the runtime `ML/` package, the latest model (v11) and
-the offline speech model into `Resources/plugins/PythonPlugins/`. The model loads from disk; no network
-is needed at startup.
+`fetch_model.sh` uses the GitHub CLI (`gh`) when it is logged in, else
+`curl` from the public release. `install_plugin.py` copies the plugin, the
+runtime `ML/` package (`vimaan_nlu` and `utils`), the command model, the
+question model and the offline speech model into
+`Resources/plugins/PythonPlugins/`. Without `--model` it takes the highest
+`vN` under `ML/models/vimaan_nlu_model_best/`; without `--question-model` no
+question model is installed, and only bare readings ("heading") are
+answered. The models load from disk; no network is needed at startup.
 
 ## 4. First flight: test sequence
 
@@ -89,8 +116,8 @@ gear, flaps, autopilot and flight director, so every command can be exercised.
 
 | # | Do | Expect to hear | If not |
 | --- | --- | --- | --- |
-| 1 | Load the Baron on a runway, engines running | "Vimaan AI CoPilot ready" | `model_load` / `dependency_missing` in the log |
-| 2 | **Ctrl-Z** (self-test, no mic) | "Self test complete. 10 of 10 passed." | `self_test_probe` events with `ok: false` |
+| 1 | Load the Baron on a runway, engines running | "Vimaan AI CoPilot ready" | `model_load` / `worker_fatal` in the log |
+| 2 | **Ctrl-Z** (self-test, no mic) | "Self test complete. 48 of 48 passed." (v28 + q2; it counts only what the installed models know: 38 with v28 alone) | `self_test_probe` events with `ok: false` |
 | 3 | **Hold Z**, say "set heading two seven zero", release | "Heading two seven zero"; HDG bug moves | see the command trace (§5) |
 | 4 | "set altitude seven thousand five hundred" | "Altitude 7500 feet" | |
 | 5 | "tune com one to one one eight decimal seven five" | "COM 1 set to …"; COM1 shows 118.750 | |
@@ -116,7 +143,8 @@ releases the GIL, so doing this work in-process cost a ~118 ms frame hitch per
 command (measured in-sim). Now the plugin only sends start/stop messages and
 reads replies without blocking: measured ≤0.4 ms per frame in every phase,
 ~27 MB in X-Plane instead of ~900 MB, and X-Plane keeps rendering while the
-model loads (~2-3 s; Vimaan says "ready" when done). If the worker crashes it
+worker starts (Vimaan says "ready" about 20–30 s after the plugin starts;
+loading the models themselves takes about 3 s of that). If the worker crashes it
 is logged (`worker_exit` with the tail of its log) and restarted up to 3 times.
 
 To replay a recording instead of using the mic (debugging):
@@ -125,6 +153,10 @@ To replay a recording instead of using the mic (debugging):
 **Talking:** push-to-talk is *hold*-to-talk — recording runs while Z (or the
 bound button) is held and stops on release (12 s cap; taps under 0.3 s are
 ignored). You can start speaking as you press: the mic stays open and each recording starts with the last 300 ms before the key went down (`VIMAAN_MIC_PREROLL_MS`, #57; checked in flight on 2026-11-16). The copilot stays quiet while you talk so its voice isn't recorded.
+
+The keys: **Z** talks, **Shift+Z** asks (only ever answered, below), **Ctrl+Z** runs the self-test. One command per press: two in one breath ("gear down and flaps full") are refused with "One command at a time", and neither is done.
+
+**The wake word:** say "hey copilot" and then the command, in one breath ("hey copilot, gear down") or after a pause. A short chime says Vimaan heard it, and the overlay shows WAKE where a key press shows KEY. The command then goes through the same rules as on the talk key. Nothing said within 4 s of the wake is no command. It is on by default: `VIMAAN_WAKE_WORD=0` before launch starts without it, and **Vimaan: the wake word ("hey copilot") on/off** (`vimaan/toggle_wake_word`) switches it. It listens between presses, never while Vimaan is speaking, and needs the offline recogniser (Vosk) and the mic open between presses (so `VIMAAN_MIC_PREROLL_MS=0` turns it off too). With the laptop's built-in microphone and the sim loud through its speakers, it can lose the command after "hey copilot" (the talk key still works); a headset avoids it, and a fix is in progress. More: the README's "Wake word".
 
 **No joystick?** Then X-Plane flies the aircraft with the mouse while its button is held in the 3-D view. To give X-Plane the keyboard for Z, click once and let go. On 2026-11-16 a drag pulled the yoke fully back: the autopilot dropped out ("Autopilot disconnected. Stick moved.") and the 737 climbed and slowed to 90 kt.
 
@@ -150,11 +182,11 @@ with ImGui (bundled with XPPython3) in B612 Mono, the cockpit-display font
 X-Plane ships, falling back to X-Plane's own text if ImGui can't load; the
 log report shows which, and the worst draw time per frame.
 
-**Questions (Tier 4).** Hold **Shift+Z** (or bind **Vimaan: ask a question (hold)** to a button) to ask: whatever is said on it is only answered, never acted on. A command said there gets "I can't answer that". Questions are decoded with their own word list (`question_words.txt`); the talk key keeps the command word list, which never changes for questions (their words in it made commands worse: "flight level" heard as "light level").
+**Questions (Tier 4).** Hold **Shift+Z** (or bind **Vimaan: ask a question (hold)** to a button) to ask: whatever is said on it is only answered, never acted on. A command said there gets "I can't answer that". Questions are decoded with their own word list (`question_words.txt`); the talk key keeps the command word list, which holds only the few question words it always had, plus "what's" (#126): more of them made commands worse ("flight level" heard as "light level").
 
-- On the talk key a question works too, as long as Vosk hears how it starts (is, are, what, how, where, do, does, or "r the" / "our the" for "are the"): it is decoded again with the question words and answered, or refused with "I can't answer that". It is never acted on. A question whose first word went unheard can't be told from the command ("is the autopilot off" heard as "the autopilot off" switches it off), so for yes/no questions use Shift+Z, or ask without on/off: "autopilot status", "landing lights status".
+- On the talk key a question works too, as long as Vosk hears how it starts (is, are, what, what's or how, the question words in the command grammar, or "r the" / "our the" for "are the"): it is decoded again with the question words and answered, or refused with "I can't answer that". It is never acted on. A question whose first word went unheard can't be told from the command ("is the autopilot off" heard as "the autopilot off" switches it off), so for yes/no questions use Shift+Z, or ask without on/off: "autopilot status", "landing lights status".
 - A reading named on its own is answered, never acted on: "heading", "what the heading", "say altitude", "what are squawk". Switch names on their own ("flaps", "gear") still ask which way.
-- The questions are read by a question model of their own (`q1`, installed with `install_plugin.py --question-model q1`) beside the command model (v26), so they never change how commands are read. On the talk key it answers only what the command model would not do ("landing lights status" is not "landing lights on"); a system named alone ("flaps") still asks which way. Without a question model only those bare readings are answered.
+- The questions are read by a question model of their own (`q2`, installed with `install_plugin.py --question-model q2`) beside the command model (v28), so they never change how commands are read. On the talk key it answers only what the command model would not do ("landing lights status" is not "landing lights on"); a system named alone ("flaps") still asks which way. Without a question model only those bare readings are answered.
 - What you can ask, and how it answers (each answer names what it answers):
 
 | Ask | Answer |
@@ -183,6 +215,8 @@ A frequency, auto brake setting or squawk that is impossible as heard, but valid
 
 **Autopilot disconnects:** when the autopilot drops and Vimaan didn't do it, Vimaan says so with the likely cause: "Autopilot disconnected. Stick moved." (pilot stick input in the last 4 s), "…by a switch or button." (an autopilot-off command from a key, joystick button or cockpit click), "…Overspeed." (above the aircraft's Vne / Vmo or Mmo: Airbus high-speed protection takes the autopilot), "…The autopilot has no power.", "…Autopilot failure.", or just "Autopilot disconnected." It stays quiet when you asked Vimaan for "autopilot off", during the probe, and for 10 s after a flight or aircraft loads. Each one is logged as `autopilot_disconnect` with the stick peak, the commands seen, power and fail flags and the joystick null zone; the null zone is also logged per aircraft as `joystick`. A null zone of 0% lets a resting stick fly the aircraft (and, on airliners, take the autopilot off): 10–15% is usual.
 
+**Autopilot pitch not working (X-Plane's trim-only altitude hold):** after the SF50 has flown on its autopilot, X-Plane's airliner autopilot (the 737 and MD-82) can hold altitude on trim alone until X-Plane restarts: its elevator servo (`sim/joystick/servo_pitch_ratio`) reads 0 and the jet zooms or porpoises. When an airliner autopilot is on altitude hold with that servo at exactly 0 for 3 s, Vimaan says "Caution: autopilot pitch isn't working. Watch your altitude, and restart X-Plane." once per altitude hold, and logs `autopilot_trim_only` (`vimaan_nlu/disconnect.py`, `TrimOnlyWatch`). Restarting X-Plane clears it; reloading the jet doesn't. Details: [AIRCRAFT_PROFILES.md](AIRCRAFT_PROFILES.md), "X-Plane's trim-only altitude hold".
+
 **Push-to-talk on a yoke button:** Settings → Joystick → search `vimaan` →
 bind **Vimaan: push to talk** (and optionally **Vimaan: run self test**).
 
@@ -204,7 +238,7 @@ bridge is **off** unless you switch it on, and Vimaan says "Test bridge on" /
 
 ```bash
 python -m simtest launch           # X-Plane through Steam (pick "X-Plane" if Steam asks)
-python -m simtest fly baron        # in the air over Seattle at 6,000 ft, running (or kingair, 737, a330)
+python -m simtest fly baron        # in the air west of Portland at 6,000 ft, running (or any of the nine below)
 python -m simtest bridge on        # creates ~/Vimaan_Logs/test/bridge.on
 python -m simtest status           # Vimaan ready? aircraft, autopilot, altitude, speed
 python -m simtest say "autopilot on"           # generated voice (macOS 'say'), through recognition
@@ -221,11 +255,21 @@ python -m simtest quit             # bridge off, then X-Plane quits
 
 ```bash
 python -m simtest launch
-python -m simtest run tier1 baron        # or kingair, 737, a330, all; --text skips recognition
+python -m simtest run tier1 baron        # or another aircraft, all, new; --text skips recognition
 ```
 
+Every `run` takes one of nine aircraft: `baron`, `kingair`, `737`, `a330`,
+`c172`, `sr22`, `citx`, `md82`, `sf50`; or `all`, the nine in that order, or
+`new`, the last five (phase L.2's). The SF50 is last in both on purpose: once
+its autopilot has flown, X-Plane may hold the 737's and MD-82's altitude on
+trim alone (see "When X-Plane misbehaves" below). Scenarios: `tier1` to
+`tier4`, `relative`, `checklists-air`, `checklists-ground`, `takeoff`,
+`landing`, `go-around`, `restart`, `wake`. Options: `--text` (no generated
+voice), `--recordings` (your voice, below), `--launch` (start X-Plane first),
+`--quit` (quit it at the end), `--no-fly` (the flight already running).
+
 Each aircraft starts in the air west of Portland (every scenery tile around
-it is installed; over Seattle X-Plane stops with "Missing scenery"). About 30
+it is installed; over Seattle X-Plane stops with "Missing scenery"). 30 to 36
 steps are said in a generated voice and each is checked against the sim:
 values, modes, the turn to the new heading, the level-off after a V/S descent,
 the autothrottle answer, altimeter, COM, the flap-speed hold, the autopilot
@@ -238,7 +282,7 @@ judge that (redone, a turn or climb "by" would be flown twice). Reports: `~/Vima
 **The Tier 2 checklist (radios and transponder):**
 
 ```bash
-python -m simtest run tier2 baron        # or kingair, 737, a330, all
+python -m simtest run tier2 baron        # or another aircraft, all, new
 ```
 
 The same start, with the autopilot flying (and the jets' thrust managed),
@@ -254,7 +298,7 @@ and refuses to start on an older one.
 **The Tier 3 checklist (switches):**
 
 ```bash
-python -m simtest run tier3 baron        # or kingair, 737, a330, all
+python -m simtest run tier3 baron        # or another aircraft, all, new
 ```
 
 The same start, then lights (beacon, landing, strobes, nav, taxi off, and
@@ -268,12 +312,13 @@ refused ("This aircraft has no auto brake"), and generator, fuel pumps or
 probe heat off in the air must be held for confirmation, then cancelled:
 nothing is switched off for real (the A330's probe heat has no off, so there
 the repeat confirms it and Vimaan asks "on or auto?"). 28 steps on the Baron,
-31 on the King Air, 33 on the 737, 35 on the A330. It needs a model that knows Tier 3 (v26 or later).
+31 on the King Air, 34 on the 737, 36 on the A330 (C172 26, SR22 27,
+Citation X 32, MD-82 35, SF50 27). It needs a model that knows Tier 3 (v26 or later).
 
 **The Tier 4 checklist (questions):**
 
 ```bash
-python -m simtest run tier4 baron --text   # or kingair, 737, a330, all
+python -m simtest run tier4 baron --text   # or another aircraft, all, new
 ```
 
 The same start, landing lights on, then every question family asked on the
@@ -292,10 +337,12 @@ after it): the numbers it says, within what moves in that time (60 ft, 5 kt, 3°
 A330's selectors show). No question may write to or command the sim. Then
 "gear down" and "autopilot off" on the question key must be refused ("I
 can't answer that") with nothing changed, and on the talk key "landing lights
-status" and "what's our altitude" must be answered. 34 steps on the Baron, 35
-on the King Air, 37 on the 737, 38 on the A330. It needs a question model
-(q1) installed beside the command model. `--text` sends the questions as
-text; without it a generated voice says them through the question grammar.
+status" and "what's our altitude" must be answered. 35 steps on the Baron, 36
+on the King Air, 39 on the 737, 40 on the A330 (C172 and SR22 35, Citation X
+and SF50 38, MD-82 40). It needs the question model (q2, which knows the
+phase question) installed beside the command model. `--text` sends the
+questions as text; without it a generated voice says them through the
+question grammar.
 
 **Your own voice, recorded once:**
 
@@ -304,7 +351,7 @@ python -m simtest record relative all          # Enter starts, Enter stops, per 
 python -m simtest run relative all --recordings ~/Vimaan_Logs/recordings/relative-<date>
 ```
 
-`record` shows each phrase the checklist says, once each (22 for `relative
+`record` shows each phrase the checklist says, once each (24 for `relative
 all`), and saves your take as 16 kHz mono WAV through the plugin's own
 recorder and pre-roll. The microphone is the system's input, so choose the one
 you fly with. At the prompt, `r` redoes the one before, `s` skips, `q` stops;
@@ -338,7 +385,7 @@ still ask for the launch option), and `--quit` closes it at the end.
 **Relative commands (phase L.1):**
 
 ```bash
-python -m simtest run relative baron --text   # or kingair, 737, a330, all
+python -m simtest run relative baron --text   # or another aircraft, all, new
 ```
 
 The same start, heading 180. Each relative command is checked against the
@@ -364,7 +411,7 @@ target it should give from what the steps before set up:
   refused. On the pistons "speed up ten knots" sets the airspeed + 10, within
   6 kt.
 
-It needs a command model that knows relative commands (v27).
+It needs a command model that knows relative commands (v27 or later).
 
 **Flights: takeoff, landing, go-around (Phase F.3):**
 
@@ -402,6 +449,22 @@ fly in the air). Every step checks the phase Vimaan's tracker shows.
 - **Go-around:** the same approach to 500 ft, then full thrust and a
   1,500 fpm climb to 3,000 ft, gear up, flaps one step up (the pistons then
   hold their climb speed). Phases: approach, go-around, climb, cruise.
+- **Restart:** on the runway, "shut down both engines" ("the engine" on a
+  single), then "start both engines", then the takeoff (A3's engines-off
+  start, started warm: a cold aircraft's switches are its own procedure,
+  which "start engine" doesn't do). It passes on all nine aircraft: the
+  Baron, C172 and SR22 on their starters; the King Air with its igniters on
+  while it cranks; a jet with no starting air has Vimaan start its APU first
+  ("No starting air. Starting the A P U first." … "A P U running"), open its
+  bleed, then the engines; the A330 starts through its engine mode selector
+  (IGN/START) and masters, its engine control doing the rest. On the 737 the
+  APU's air doesn't reach the right duct: for engine 2 Vimaan turns the packs
+  off (its right isolation valve opens), as its autostart does, and back on
+  once the engines run. The Citation X, MD-82 and SF50 have start steps of
+  their own (#103; [AIRCRAFT_PROFILES.md](AIRCRAFT_PROFILES.md), "Per-aircraft
+  start steps"). The jets' step allows 4 minutes. Every flight that ends in
+  the air turns back west (heading 283): left flying east, it leaves the
+  installed scenery and X-Plane pauses under a dialog only a click closes.
 
 What the runner does as the pilot: the thrust levers, the stick for the
 rotation, the throttle on the Baron and King Air (held on an airspeed, as
@@ -447,29 +510,15 @@ Known limits: the SF50's landing on the runner's throttle hold can porpoise
 on the glideslope (it passed once and crashed once on the swings); the
 MD-82's autopilot swings after an air start; 14 nm out the jets start about
 470 ft above the West Hills (the MD-82 once sank to 222 ft above them).
-The restart flight runs on the C172 and SR22; the jets' engine starts aren't
-profiled yet.
+The restart flight first ran on the C172 and SR22 only; the Citation X, MD-82
+and SF50 starts were profiled the same day (#103), and it now passes on all
+nine (Restart, above).
 
 **The A330's ILS receivers start switched off.** Its NAV 1 and 2 are its
 ILS receivers (its VOR displays read NAV 3 and 4) and an air or final start
 leaves them off, so "tune nav one" reached nothing and LOC and G/S stayed
 armed. Vimaan now switches a NAV radio on when it tunes one ("NAV 1 on, set
 to …"); with them on, the A330 captured both, flared itself and landed.
-
-- **Restart:** on the runway, "shut down both engines", then "start both
-  engines", then the takeoff (A3's engines-off start, started warm: a cold
-  aircraft's switches are its own procedure, which "start engine" doesn't
-  do). Every aircraft: the Baron on its starter; the King Air with its
-  igniters on while it cranks; a jet with no starting air has Vimaan start
-  its APU first ("No starting air. Starting the A P U first." … "A P U
-  running"), open its bleed, then the engines; the A330 starts through its
-  engine mode selector (IGN/START) and masters, its engine control doing the
-  rest. On the 737 the APU's air reaches only the left duct: for engine 2
-  Vimaan turns the packs off (its right isolation valve opens), as its
-  autostart does, and back on once the engines run. The jets' step allows 4
-  minutes. Every flight that ends in the air turns back west (heading 283):
-  left flying east, it leaves the installed scenery and X-Plane pauses under
-  a dialog only a click closes.
 
 **Checklists (Phase L.4.6):**
 
@@ -525,8 +574,13 @@ Each step is heard on the open microphone, as the wake word listens: the
 bridge's `hear` hands the plugin a WAV, and its worker feeds it to the wake
 word's spotter. A wake taken answers as a `say` does; nothing woken answers
 `"woke": false` (the step's outcome `no_wake`). It is never pressed on the
-talk key and never redone as text: hearing it is the test. Tier 1's air
-start, hands off, then:
+talk key and never redone as text: hearing it is the test. Every wake step's
+sound gets 3 s of quiet before it (`simtest.voice.wake_lead`, #127): the wake
+word measures its background in the 3 s before the phrase, and without the
+quiet a built-in microphone hearing X-Plane through the speakers made that
+background as loud as the speech, so commands were lost. How loud a room can
+be is measured offline instead, not by this scenario. Tier 1's air start,
+hands off, then:
 
 - **In one breath:** a heading, an altitude and the landing lights. **After
   a pause** (" ... " in a phrase is a second's pause): a heading, the
@@ -571,6 +625,18 @@ simulator?" (tick "Don't ask again").
   Steam". `simtest launch` reads that from the log and says so.
 - `simtest launch` keeps the display awake while X-Plane runs. A sleeping
   display, or a window that's off screen, slows X-Plane to a crawl.
+- **The 737 or MD-82 zooms or porpoises on altitude hold (found
+  2026-11-28).** After the SF50 has flown on its autopilot, X-Plane's
+  airliner autopilot (preconfigured type 1: the 737 and MD-82) can hold
+  altitude on trim alone until X-Plane restarts; its elevator servo reads 0.
+  It is X-Plane's state, not Vimaan's, so the runner reports it instead of
+  failing Vimaan for it: after each step it looks for an airliner autopilot
+  on altitude hold with `sim/joystick/servo_pitch_ratio` at exactly 0, twice
+  a second apart, and from then on every failed sim check carries
+  `xplane_state` (`simtest/scenario.py`, `XPLANE_TRIM_ONLY`). A 737 or MD-82
+  run also warns at the start if the SF50's autopilot flew earlier in the
+  same X-Plane session. Restart X-Plane for a clean run; that is why the SF50
+  is last in `all` and `new`.
 
 A said command answers when it's done and its read-backs are checked: what
 was heard and understood, the outcome, Vimaan's replies, what was sent to
@@ -655,23 +721,32 @@ X-Plane's own logs, for crashes outside Python: `<X-Plane 12>/Log.txt` and
 | Sim hitched / stalled | `sim_stall`, `main_thread_overrun` | >2 s between frames we saw; >20 ms spent in our callback |
 | Slow command | `stage` with `slow: true` | budgets: STT 3 s, NLU 150 ms, dispatch 30 ms, total 4 s |
 | Wrong action | `stage nlu` (transcript, normalized text, intent, slots, confidence) → `sim_write` / `sim_command` → `verify` | |
-| Mic dead/muted | `command_done outcome=silent_mic`; `rms` on `audio_level` | `microphone_ready` shows which input device is used |
-| No mic permission | `microphone_unavailable`, or capture with `rms` ≈ 0 | System Settings → Privacy & Security → Microphone → enable X-Plane (and Steam, if launched from Steam) |
+| Mic dead/muted | `command_done outcome=silent_mic`; `rms` on the `capture` stage | `mic` on the `model_load` stage shows the input devices and which one is used |
+| No mic permission | an `error` in `mic` on `model_load`, or capture with `rms` ≈ 0 | System Settings → Privacy & Security → Microphone → enable X-Plane (and Steam, if launched from Steam) |
 | Game slowed | `frames` (once a minute), `frames` on `command_done` | X-Plane's own frame times, recorded by a callback that runs every frame and does nothing else |
 | Mac busy | `usage` (every 15 s) | from `ps`, `ioreg` and `sysctl`, run by the worker; no admin rights needed |
 | Memory | `peak_rss_mb` on `heartbeat` / `session_end` | X-Plane's whole process (scenery included, ~5 GB in flight); torch + model live in the worker process, not here |
 
 ## 6. Speech recognition
 
-Default is `vosk` (offline, streaming, restricted to the command words);
-`google` is the online alternative. See [OFFLINE_STT.md](OFFLINE_STT.md); set
-`VIMAAN_STT_BACKEND` before launching X-Plane. Every command's audio is saved
+Default is `vosk` (offline, streaming, restricted to one of two grammars: the
+command words on the talk key, the question words on the question key);
+`google` is the online alternative. Vosk stays the default: compared with
+other recognisers in G.5, every one added delay after key-up. See
+[OFFLINE_STT.md](OFFLINE_STT.md); set `VIMAAN_STT_BACKEND` before launching
+X-Plane. Every command's audio is saved
 to `~/Vimaan_Logs/audio/` for comparing recognisers on real voices
 (`VIMAAN_SAVE_AUDIO=0` turns it off).
 
 The mic stays open while X-Plane runs, so macOS shows its mic indicator the
 whole time. Each command starts with the last 300 ms of sound from before the
 key went down, so the first word isn't cut off by the mic opening (~85 ms) or by
-speaking as you press. Between presses only the newest 300 ms is kept, in
-memory; nothing else is saved or recognised. `VIMAAN_MIC_PREROLL_MS=0` opens the
-mic on each press instead, as before; another number changes the length.
+speaking as you press. Between presses the wake word listens to the open mic:
+Vosk decodes it with a grammar of just "hey copilot", anything else coming out
+as `[unk]` (`ML/vimaan_nlu/wake_word.py`). What it hears is kept in memory only (at most
+the last 15 s) and is neither saved nor logged, unless it is the wake phrase:
+then the wake is logged, and the command after it is saved and logged like a
+pressed one. With the wake word off, only the newest 300 ms is kept, in
+memory. `VIMAAN_MIC_PREROLL_MS=0` opens the mic on each press instead, as
+before (which also turns the wake word off); another number changes the
+length.

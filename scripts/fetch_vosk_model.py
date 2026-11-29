@@ -12,6 +12,7 @@ from __future__ import annotations
 import hashlib
 import io
 import os
+import ssl
 import sys
 import urllib.request
 import zipfile
@@ -25,12 +26,22 @@ SHA256 = (
 DEST = os.path.join(ROOT, "ML", "models", "vosk")
 
 
+def _tls() -> ssl.SSLContext:
+    """Verified TLS; certifi's CA bundle when installed (a python.org Python on
+    macOS ships without one until "Install Certificates" is run)."""
+    try:
+        import certifi
+    except ImportError:
+        return ssl.create_default_context()
+    return ssl.create_default_context(cafile=certifi.where())
+
+
 def main() -> int:
     if os.path.isdir(os.path.join(DEST, NAME)):
         print(f"already present: {os.path.join(DEST, NAME)}")
         return 0
     print(f"downloading {URL} ...")
-    with urllib.request.urlopen(URL, timeout=120) as resp:
+    with urllib.request.urlopen(URL, timeout=120, context=_tls()) as resp:
         data = resp.read()
     digest = hashlib.sha256(data).hexdigest()
     if digest != SHA256:

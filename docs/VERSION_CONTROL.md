@@ -40,8 +40,22 @@ Expected pattern:
 ```bash
 git checkout main
 git pull --ff-only origin main
-git push origin main
 ```
+
+Nothing is pushed to `main` directly; see below.
+
+## How `main` is protected
+
+- Changes reach `main` only through a pull request.
+- The CI checks `lint-and-test (3.11)` and `lint-and-test (3.12)` must pass,
+  and the branch must be up to date with `main` before it merges.
+- History stays linear: no merge commits on `main`. PRs are squash-merged, so
+  the PR title becomes the commit on `main` and follows
+  [Conventional Commits](https://www.conventionalcommits.org/) like every
+  commit (a CI check lints them).
+
+Work is planned in [PHASE_PLAN.md](PHASE_PLAN.md) and done in pull requests,
+one branch per change.
 
 ## Safe Reset Procedure (When Replacing Local State)
 
@@ -66,38 +80,49 @@ Before this operation, always create backup snapshot of local files and ensure n
 
 ```bash
 git checkout main
-git pull origin main
+git pull --ff-only origin main
 ```
 
-### Start a feature branch
+### Start a branch
+
+Name it after the kind of change, as the commits are (`feat/…`, `fix/…`,
+`docs/…`, `chore/…`):
 
 ```bash
-git checkout -b feature/branch-name
+git checkout -b feat/short-description
 ```
 
-### Commit and push the feature branch
+### Commit and push the branch
 
 ```bash
-git add .
-git commit -m "describe your changes"
-git push -u origin feature/branch-name
+git add <files>
+git commit -m "feat(scope): describe your change"
+git push -u origin feat/short-description
 ```
 
-### Merge feature into main
+### Open the pull request and merge it
 
 ```bash
-git checkout main
-git pull origin main
-git merge feature/branch-name
-git push origin main
+gh pr create --fill             # or open it on GitHub
+gh pr checks --watch            # wait for the required checks
+gh pr merge --squash            # once they pass (or "Squash and merge" on GitHub)
 ```
 
-### Clean up the feature branch
+If `main` moved on while the PR was open, bring the branch up to date:
 
 ```bash
-git branch -d feature/branch-name           # local
-git push origin --delete feature/branch-name # remote
-git fetch -p                                 # prune stale refs
+git fetch origin
+git rebase origin/main
+git push --force-with-lease
+```
+
+### Clean up the branch
+
+```bash
+git checkout main && git pull --ff-only origin main
+git branch -D feat/short-description              # local (-D: git doesn't count a squash merge as merged)
+git push origin --delete feat/short-description   # remote
+git fetch -p                                      # prune stale refs
 ```
 
 ### Inspect history
@@ -111,54 +136,50 @@ git var GIT_AUTHOR_IDENT     # confirm commit identity
 
 ## Release tagging & model artifacts
 
-Trained model directories live under `ML/models/` and are **gitignored**
-(typically ~150 MB each). They are released as **GitHub Release assets**
-rather than committed.
+Trained model folders live under `ML/models/vimaan_nlu_model_best/` and are
+**gitignored** (about 260 MB each on disk). They ship as **GitHub Release
+assets** instead; the full how-to, with the current releases, is
+[MODEL_DISTRIBUTION.md](MODEL_DISTRIBUTION.md).
 
 ### Naming convention
 
-- Code releases: `v<MAJOR>.<MINOR>.<PATCH>` (e.g. `v0.2.0`).
-- Model artifacts: `model-v<MAJOR>.<MINOR>.<PATCH>` (e.g.
-  `model-v0.1.0`), independent of code version. A model release MUST
-  ship its `train_manifest.json` alongside the weights so the consumer
-  can reproduce or audit the run.
+- Code releases: `v<MAJOR>.<MINOR>.<PATCH>` (so far `v0.1.0`).
+- Command models: `model-vN` (e.g. `model-v28`). Question models: `model-qN`
+  (e.g. `model-q2`). `N` is the model folder's version, independent of the
+  code version.
+- Each model release has one asset, `vimaan-nlu-<version>.tar.gz` (about
+  245 MB). It holds the whole model folder, including its `train_manifest.json`
+  (data file, SHA-256, rows, the git commit it was trained at) and `gate.json`.
 
 ### Cutting a model release
 
+Only a model that passed its gate (`scripts/model_gate.py`, or
+`scripts/question_gate.py` for a question model) is published.
+
 ```bash
-# 1. (Optional) Backfill the manifest if it was trained pre-Phase-3.
-python3 ML/data/generate_manifest.py \
-  --model-dir ML/models/vimaan_nlu_model_best/v9 \
-  --dataset   ML/datasets/05_final_merged/aviation_cmds_final_training_set.jsonl
-
-# 2. Bundle the model directory.
-tar -C ML/models/vimaan_nlu_model_best -czf model-v0.1.0.tar.gz v9
-
-# 3. Tag the code commit the model was trained on.
-git tag -a model-v0.1.0 -m "DistilBERT baseline (v9 checkpoint)"
-git push origin model-v0.1.0
-
-# 4. Publish as a GitHub Release with the tarball attached.
-gh release create model-v0.1.0 model-v0.1.0.tar.gz \
-  --title "Model v0.1.0 — DistilBERT baseline" \
-  --notes-file <(cat <<'NOTES'
-First tagged model artifact.
-Base: distilbert-base-uncased, max_length=64, 10 epochs, AdamW lr=5e-5.
-Dataset: see attached train_manifest.json (committed inside the tarball).
-NOTES
-)
+scripts/publish_model.sh q2 notes-q2.md     # the question model first
+scripts/publish_model.sh v28 notes-v28.md   # then the command model, so it is "Latest"
 ```
+
+`publish_model.sh` makes local paths in `train_manifest.json` repo-relative,
+refuses to publish if one remains, and creates the release `model-<version>`
+(or replaces its asset if the release exists). When the tag is new, GitHub
+creates it on the tip of `main`; the commit the model was actually trained at
+is the `git_sha` in its manifest. Details in
+[MODEL_DISTRIBUTION.md](MODEL_DISTRIBUTION.md#publish-a-model-maintainers).
 
 ### Consuming a model release
 
 ```bash
-gh release download model-v0.1.0 --pattern '*.tar.gz'
-mkdir -p ML/models/vimaan_nlu_model_best
-tar -C ML/models/vimaan_nlu_model_best -xzf model-v0.1.0.tar.gz
+scripts/fetch_model.sh v28    # into ML/models/vimaan_nlu_model_best/v28/
+scripts/fetch_model.sh q2
+python scripts/install_plugin.py --xplane "/path/to/X-Plane 12" --model v28 --question-model q2
 ```
 
-The plugin / `ML/predict.py` will pick up the directory automatically via
-`find_latest_version_path`.
+Fetching puts the model in the repo only. In the repo, `ML/predict.py` loads
+the newest `vN` there. The plugin uses what `install_plugin.py` copied into
+X-Plane's `PythonPlugins/ML/models/vimaan_nlu_model_best/`: its voice worker
+loads the newest `vN` and the newest `qN` found there.
 
 ---
 
@@ -172,8 +193,8 @@ else is reconstructible.
 | Asset | Backup location | Recreate by |
 | --- | --- | --- |
 | Source code | `origin/main` on GitHub | `git clone` |
-| Trained models (`ML/models/`) | GitHub Releases (one per `model-v*` tag) | `gh release download` (see above) |
-| Datasets (`ML/datasets/`) | Regeneratable from `ML/data/generate_*.py` | re-run generators with the same `git_sha` listed in the model's `train_manifest.json` |
+| Trained models (`ML/models/`) | GitHub Releases (one per `model-vN` or `model-qN` tag) | `scripts/fetch_model.sh <version>` |
+| Datasets (`ML/datasets/`) | Not backed up; regenerated | `ML/data/generate_v2.py`; the arguments each data version used are in [PHASE_PLAN.md](PHASE_PLAN.md), and `dataset_sha256` in the model's `train_manifest.json` tells you whether the regenerated file is the same |
 | Secrets (HF token, etc.) | Local `.env`, never in git | re-issue via HuggingFace settings |
 | `.secrets.baseline` | git-tracked | regenerated with `detect-secrets scan` |
 
@@ -184,16 +205,18 @@ else is reconstructible.
    git clone https://github.com/hasnainrazaa03/Project-Vimaan.git
    cd Project-Vimaan
    python3 -m pip install -r requirements-dev.txt
-   gh release download model-v0.1.0 --pattern '*.tar.gz'   # if a release exists
-   tar -C ML/models/vimaan_nlu_model_best -xzf model-v0.1.0.tar.gz
+   scripts/fetch_model.sh v28
+   scripts/fetch_model.sh q2
+   python scripts/fetch_vosk_model.py
    ```
    Datasets are not on GitHub by design (too large); regenerate them
-   from the scripts under `ML/data/` if you need to retrain.
+   with `ML/data/generate_v2.py` if you need to retrain.
 
 2. **GitHub repo deleted or compromised.**
    - Local clones (your laptop, any collaborator's) still contain full
      history — `git push` to a new remote restores `origin`.
-   - Restore release assets from any laptop that pulled them.
+   - Republish the model releases with `scripts/publish_model.sh` from any
+     machine that still has the model folders.
 
 3. **Local working tree corrupted (mid-merge, bad rebase, etc.).**
    - `git reflog` recovers any commit that was HEAD in the last 90 days

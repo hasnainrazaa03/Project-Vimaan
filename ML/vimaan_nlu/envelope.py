@@ -1,9 +1,10 @@
-"""Speed margins against the aircraft's limits (Phase F.2), observe only.
+"""Speed margins against the aircraft's limits (Phase F.2).
 
 Pure Python: the plugin builds :class:`Limits` from the loaded aircraft (the
 V-speeds X-Plane publishes, and the full-flap limit from the .acf) and gets
 :func:`margins` for each once-a-second flight sample, recorded with it.
-Nothing acts on them yet; callouts that would (F.4) need the owner's OK.
+The safety rules (flaps against their limit, flaps up when slow) and the
+opt-in callouts (F.4) read them.
 
 Each margin is knots (Mach for ``mmo``) between the aircraft and the limit:
 positive inside it, negative beyond it, ``None`` when it doesn't apply
