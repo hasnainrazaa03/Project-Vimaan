@@ -2071,9 +2071,16 @@ lost or cut short ("landing lights off" heard "landing lights").
   of 126: headset 105, quiet 114, moderate 99, **737 111**; through the test
   bridge 105 at every level; "hey copilot" alone never a command. On the
   owner's 12 wake recordings mixed the same way (settings fixed first):
-  loudness 33 / 18 / 6 / 3 of 36, the detector 33 / 24 / 12 / 21. About 3 ms
-  of one core per second of sound. Without the model file the wake word ends
-  commands by loudness as before; the worker reports which (`wake_end`).
+  loudness 33 / 18 / 6 / 3 of 36, the detector 33 / 24 / 12 / 21. Without
+  the model file the wake word ends commands by loudness as before; the worker
+  reports which (`wake_end`).
+- Installed (#129) and checked in the sim: the wake scenario passed every step
+  on the Baron, King Air, 737 and A330 (15, 15, 17, 18), `wake_end=speech
+  detector`. But the voice worker went from 1.5% to 4.5% of a core during the
+  wake test: the detector ran on all of torch's threads, which for a model this
+  small cost more than the work (the bench had used one). It now runs on one
+  thread and puts torch's count back (#130): 0.24% of a core offline, against
+  1.13% on every thread.
 
 ### L.4 Checklists
 

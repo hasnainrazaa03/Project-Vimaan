@@ -180,16 +180,33 @@ class SileroVad:
         self._speaking = False
 
     def feed(self, pcm: bytes) -> list[bool]:
-        """New 16-bit mono sound at 16 kHz; speech or not for each whole 32 ms."""
+        """New 16-bit mono sound at 16 kHz; speech or not for each whole 32 ms.
+
+        On one thread, then torch's count put back: for a model this small the
+        worker's thread pool cost more than the work. In the sim the worker went
+        from 1.5% to 4.5% of a core with the detector on every thread; here one
+        thread used 0.43% against 1.13% for all (2026-11-29). The worker runs
+        the detector and the language models in turn on one thread, so they
+        keep their own count."""
         data = self._pending + pcm
         n = VAD_CHUNK * SAMPLE_WIDTH
-        out = []
-        with self.torch.no_grad():
-            for i in range(0, len(data) - n + 1, n):
-                chunk = self.torch.frombuffer(bytearray(data[i : i + n]), dtype=self.torch.int16)
-                p = float(self.model(chunk.float() / 32768.0, 16000))
-                self._speaking = p >= (VAD_OFF if self._speaking else VAD_ON)
-                out.append(self._speaking)
+        out: list[bool] = []
+        if len(data) < n:
+            self._pending = data
+            return out
+        threads = self.torch.get_num_threads()
+        self.torch.set_num_threads(1)
+        try:
+            with self.torch.no_grad():
+                for i in range(0, len(data) - n + 1, n):
+                    chunk = self.torch.frombuffer(
+                        bytearray(data[i : i + n]), dtype=self.torch.int16
+                    )
+                    p = float(self.model(chunk.float() / 32768.0, 16000))
+                    self._speaking = p >= (VAD_OFF if self._speaking else VAD_ON)
+                    out.append(self._speaking)
+        finally:
+            self.torch.set_num_threads(threads)
         self._pending = data[len(data) - len(data) % n :]
         return out
 
