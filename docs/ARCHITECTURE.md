@@ -338,7 +338,7 @@ flowchart LR
     FE --> INS["scripts/install_plugin.py"]
 ```
 
-- **Train:** `python ML/train_nlu_model.py --dataset ML/datasets/07_v2/aviation_v2_vN.jsonl`. Pass `--dataset`: without it the trainer still looks in the old pipeline's `05_final_merged/` folder. The run writes the next free `vN` under `ML/models/vimaan_nlu_model_best/`, or the folder given by `--name` (runs meant to be averaged are named like `v28-a`; question models `qN`). The settings each model was trained with are in its `train_manifest.json`.
+- **Train:** `python ML/train_nlu_model.py --dataset ML/datasets/07_v2/aviation_v2_vN.jsonl`. Without `--dataset` it takes the newest generator-v2 set (`aviation_v2_vN.jsonl`, or `questions_vN.jsonl` with `--select questions`); until 2026-11-29 it took the old pipeline's `05_final_merged/` set. The run writes the next free `vN` under `ML/models/vimaan_nlu_model_best/`, or the folder given by `--name` (runs meant to be averaged are named like `v28-a`; question models `qN`). The settings each model was trained with are in its `train_manifest.json`.
 - **Average:** `python ML/average_models.py v28-a v28-b ... --out v28`. v28 is an equal average of eight runs; q2 of four.
 - **Gate:** `python scripts/model_gate.py vN --baseline v28` runs six gates (new phrasings, old data judged by the action the plugin would take, gold utterances, the owner's real voice, negatives, latency) and writes `gate.json`. `python scripts/question_gate.py qN --baseline q2` does the same for a question model.
 - **Release:** `scripts/publish_model.sh vN` uploads `vimaan-nlu-vN.tar.gz` as the GitHub Release `model-vN`. `scripts/fetch_model.sh vN` downloads it. See [MODEL_DISTRIBUTION.md](MODEL_DISTRIBUTION.md).
