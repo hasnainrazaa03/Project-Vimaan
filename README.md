@@ -237,7 +237,7 @@ The training data is generated from the **commands table** ([`ML/vimaan_nlu/comm
 ```bash
 python ML/data/generate_v2.py                 # -> ML/datasets/07_v2/aviation_v2_vN.jsonl
 python ML/data/generate_v2.py --questions     # -> ML/datasets/07_v2/questions_vN.jsonl
-# Always pass --dataset: without it the trainer falls back to the old pipeline's data.
+# Without --dataset the trainer takes the newest of these (questions_vN with --select questions).
 python ML/train_nlu_model.py --dataset ML/datasets/07_v2/aviation_v2_vN.jsonl --select actions
 python ML/train_nlu_model.py --dataset ML/datasets/07_v2/questions_vN.jsonl --select questions
 python ML/average_models.py vA vB vC --within 0.02 --out vN   # average runs ("model soup")
