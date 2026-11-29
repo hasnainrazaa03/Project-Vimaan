@@ -579,3 +579,26 @@ def test_the_shipped_detector_if_fetched():
     if vad is None:
         pytest.skip("no speech detector model fetched")
     assert vad.feed(b"\x00" * ww.VAD_CHUNK * 2 * 10) == [False] * 10  # silence is not speech
+
+
+# ---- the open mic lost and found (2026-11-29) ------------------------------
+def test_a_lost_mic_is_told_once_then_opened_again_and_named():
+    worker, out, sd, clock = make_worker()
+    rec = worker.recorder
+    rec.clock = lambda: clock[0]
+    rec._last_sound = clock[0]
+    clock[0] += 2.0  # no sound at all for 2 s: unplugged
+    worker.tick()
+    assert out == [{"type": "mic", "event": "lost", "error": out[0]["error"]}]
+    assert "no sound" in out[0]["error"]
+    rec.wait_idle()
+    worker.tick()  # too soon to try again
+    assert len(sd.streams) == 1
+    clock[0] += 2.0
+    worker.tick()  # opens it again
+    rec.wait_idle()
+    worker.tick()
+    assert out[-1] == {"type": "mic", "event": "open", "device": "Fake Mic"}
+    assert len(sd.streams) == 2 and rec.is_listening
+    worker.tick()
+    assert sum(m["type"] == "mic" for m in out) == 2  # once each

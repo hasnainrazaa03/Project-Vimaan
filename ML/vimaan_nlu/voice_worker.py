@@ -93,6 +93,8 @@ FILE_SAMPLE_RATE = 16_000
 WAKE_DECISION_SEC = 3.0
 # A file heard by ``hear`` ends with this much quiet, so a command in it ends.
 HEAR_TAIL_SEC = 1.5
+# After the open mic is lost, how often to try opening one again.
+MIC_RETRY_SEC = 2.0
 
 
 class WavRecorder:
@@ -216,6 +218,10 @@ class VoiceWorker:
         self.wake_question_stt = wake_question_stt
         self.wake_on = False
         self.wake_mute_until = 0.0
+        # The open mic lost (a device unplugged): told once, then opened again
+        # every MIC_RETRY_SEC until a device opens, which is then named.
+        self._mic_lost = False
+        self._mic_retry_at = 0.0
         self._wake_n = 0
         self._wake_muted = False
         # The wake in hand: {"n", "cmd" (once taken), "done" (a Command or
@@ -365,14 +371,33 @@ class VoiceWorker:
         err = getattr(self.recorder, "listen_error", None)
         if err is not None:
             self.recorder.listen_error = None
-            self.send(
-                {
-                    "type": "log",
-                    "level": "warning",
-                    "msg": f"mic closed between presses ({type(err).__name__}: {err}); "
-                    "the next press opens it again",
-                }
-            )
+            if not self._mic_lost:
+                self._mic_lost = True
+                self.send({"type": "mic", "event": "lost", "error": f"{type(err).__name__}: {err}"})
+            self._mic_retry_at = self.clock() + MIC_RETRY_SEC
+        if self._mic_lost:
+            self._mic_recover()
+
+    def _mic_recover(self) -> None:
+        """After a lost mic: once one is open again, name it; until then, open
+        the default input again every MIC_RETRY_SEC (the recorder looks for
+        devices afresh first)."""
+        rec = self.recorder
+        if getattr(rec, "is_open", False):
+            self._mic_lost = False
+            try:
+                device = rec.describe().get("using")
+            except Exception:  # noqa: BLE001 - a name is a courtesy
+                device = None
+            self.send({"type": "mic", "event": "open", "device": device})
+        elif (
+            self.rec is None
+            and getattr(rec, "keeps_open", False)
+            and not getattr(rec, "busy", False)
+            and self.clock() >= self._mic_retry_at
+        ):
+            self._mic_retry_at = self.clock() + MIC_RETRY_SEC
+            rec.listen()
 
     # ------------------------------------------------------------------
     # The wake word (phase L.5)

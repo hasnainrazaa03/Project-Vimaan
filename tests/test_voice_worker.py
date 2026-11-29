@@ -170,7 +170,7 @@ def test_the_preroll_is_in_the_recording_but_not_in_the_tap_check():
     assert out[0]["type"] == "recording" and out[0]["open_ms"] == 0  # already open
 
 
-def test_a_mic_lost_between_presses_is_logged_once():
+def test_a_mic_lost_between_presses_is_told_once():
     w, out, sd, _ = make_listening_worker()
 
     def unplugged(frames):
@@ -181,8 +181,8 @@ def test_a_mic_lost_between_presses_is_logged_once():
     w.tick()
     w.tick()
     w.recorder.wait_idle()
-    logs = [m for m in out if m["type"] == "log"]
-    assert len(logs) == 1 and "device unavailable" in logs[0]["msg"]
+    told = [m for m in out if m["type"] == "mic"]
+    assert told == [{"type": "mic", "event": "lost", "error": "OSError: device unavailable"}]
     assert not w.listening
 
 
