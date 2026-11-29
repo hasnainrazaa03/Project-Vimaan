@@ -90,9 +90,11 @@ from vimaan_nlu.commands import (  # noqa: E402
     self_test_probes,
 )
 from vimaan_nlu.disconnect import (  # noqa: E402
+    TRIM_ONLY_WARNING,
     WATCHED_COMMANDS,
     CommandTrace,
     StickTrace,
+    TrimOnlyWatch,
     diagnose,
     dropped,
 )
@@ -308,6 +310,9 @@ DREF_NULLZONE = "sim/joystick/joystick_pitch_nullzone"  # one serves all axes
 DREF_AP_POWER = "sim/cockpit2/autopilot/autopilot_has_power"
 DREF_AP_FAIL = "sim/cockpit2/autopilot/otto_fail_warn"
 DREF_AP_DISCONNECT_WARNING = "sim/cockpit2/autopilot/autopilot_disconnect"
+# X-Plane's airliner autopilot on trim alone (vimaan_nlu.disconnect.TrimOnlyWatch).
+DREF_AP_TYPE = "sim/aircraft/autopilot/preconfigured_ap_type"
+DREF_TRIM_ONLY = "sim/cockpit2/autopilot/st55_trim"
 DREF_MACH = "sim/flightmodel/misc/machno"
 # "Autopilot off" from Vimaan this recently is Vimaan's doing.
 VIMAAN_OFF_SEC = 5.0
@@ -681,6 +686,7 @@ class PythonInterface:
         self._crossfeed_restore: list[str] = []  # commands to put back once the engines run
         self._follow_ups: list[dict[str, Any]] = []
         self._autopilot_state: dict[str, Any] | None = None
+        self._trim_only = TrimOnlyWatch()
         self._aircraft: tuple[str, str] | None = None  # (ICAO, .acf path) last loaded
         # How Vimaan drives the loaded aircraft; standard controls until one loads.
         self.profile = resolve(AircraftInfo(), lambda _name: False)
@@ -2291,6 +2297,14 @@ class PythonInterface:
         self._check_aircraft()
         self._apply_switch_scan()
         state = {key: self._read_int(name) for key, name in AUTOPILOT_STATE.items()}
+        if self._trim_only.update(
+            now,
+            ap_type=self._read_int(DREF_AP_TYPE),
+            trim_only=self._read_int(DREF_TRIM_ONLY),
+            servos_on=state["servos_on"],
+            vertical_mode=state["vertical_mode"],
+        ):
+            self._warn_trim_only()
         previous, self._autopilot_state = self._autopilot_state, state
         if previous is None or previous == state:
             return
@@ -2305,6 +2319,24 @@ class PythonInterface:
         )
         if dropped(previous, state):
             self._on_autopilot_drop(previous, state, now)
+
+    def _warn_trim_only(self):
+        """X-Plane's airliner autopilot is holding altitude on trim alone:
+        the jet will zoom or porpoise (vimaan_nlu.disconnect.TrimOnlyWatch)."""
+        floats = {k: _round(self._read_float(n), 1) for k, n in STATE_FLOATS.items()}
+        self.tel.event(
+            "autopilot_trim_only",
+            logging.WARNING,
+            icao=self._aircraft[0] if self._aircraft else None,
+            servo={a: _round(self._read_float(n), 3) for a, n in SERVO_OUTPUT.items()},
+            said=TRIM_ONLY_WARNING,
+            **floats,
+        )
+        previous_cmd, self._current_cmd = self._current_cmd, None  # not a reply
+        try:
+            self._say(TRIM_ONLY_WARNING)
+        finally:
+            self._current_cmd = previous_cmd
 
     # ------------------------------------------------------------------
     # Automated-test bridge (vimaan_nlu.sim_bridge, Phase A)
