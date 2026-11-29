@@ -9,6 +9,9 @@ The format is inspired by Keep a Changelog and this project aims to follow Seman
 ### Added
 - The wake word finds where the command after "hey copilot" starts and ends with a **speech detector** (Silero VAD, MIT, `scripts/fetch_vad_model.py`) instead of loudness. With a laptop's built-in microphone and the sim through its speakers, loudness lost every command once the background was louder than the voice (0 of 126 on the bench at 737 level); the detector keeps 111 of 126, and is as good as loudness elsewhere. Without the model file the wake word falls back to loudness.
 
+### Changed
+- The speech detector runs on one thread (torch's count put back after): on every thread it took the voice worker from 1.5% to 4.5% of a core in the sim; on one, 0.24% offline.
+
 ## [2026-11-29] Models v28 + q2, published
 
 Everything since May, by phase; the details, measurements and decisions are in

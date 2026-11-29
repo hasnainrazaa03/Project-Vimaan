@@ -484,6 +484,7 @@ class FakeTorch:
 
     def __init__(self, probs, fail=False):
         self.probs, self.fail, self.calls = list(probs), fail, []
+        self.threads, self.threads_seen = 8, []
         outer = self
 
         class Model:
@@ -495,6 +496,7 @@ class FakeTorch:
 
             def __call__(self, x, rate):
                 outer.calls.append(len(x))
+                assert outer.threads == 1  # the detector runs on one thread
                 return outer.probs.pop(0)
 
         class Jit:
@@ -522,6 +524,13 @@ class FakeTorch:
 
         return Samples()
 
+    def get_num_threads(self):
+        return self.threads
+
+    def set_num_threads(self, n):
+        self.threads = n
+        self.threads_seen.append(n)
+
     @staticmethod
     def no_grad():
         import contextlib
@@ -539,6 +548,8 @@ def test_silero_in_32_ms_chunks_with_hysteresis(tmp_path):
     assert [c for c in torch.calls if c != "reset"] == [ww.VAD_CHUNK] * 5
     vad.reset()
     assert torch.calls[-1] == "reset" and vad.feed(b"\x00" * 10) == []
+    # One thread while it runs, the worker's own count put back after.
+    assert torch.threads == 8 and set(torch.threads_seen) == {1, 8}
 
 
 def test_without_the_model_the_loudness_rule_stands(tmp_path, monkeypatch):
