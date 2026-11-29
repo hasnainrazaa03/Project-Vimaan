@@ -49,12 +49,19 @@ PHASE = "vimaan:phase"
 # on its autopilot and lasts until X-Plane restarts; reloading the jet doesn't
 # clear it (2026-11-28: a 737 checked after each of last night's flights broke
 # only after the SF50's). Not Vimaan's: a failure after it is X-Plane's state.
+# The sign is the elevator servo at exactly 0 with altitude hold on, seen
+# twice a second apart; X-Plane's st55_trim comes and goes, and was on for 7 s
+# on a healthy 737 trimming hard (vimaan_nlu.disconnect.TrimOnlyWatch).
 AP_TYPE = "sim/aircraft/autopilot/preconfigured_ap_type"
-TRIM_ONLY = "sim/cockpit2/autopilot/st55_trim"
+SERVOS_ON = "sim/cockpit2/autopilot/servos_on"
+VERTICAL_MODE = "sim/cockpit2/autopilot/altitude_mode"
+SERVO_PITCH = "sim/joystick/servo_pitch_ratio"
 AIRLINER_AP = 1
+ALT_HOLD = 6
+TRIM_ONLY_RECHECK_SEC = 1.0
 XPLANE_TRIM_ONLY = (
-    "X-Plane's autopilot is holding altitude on trim alone (st55_trim), as after the "
-    "SF50 has flown on its autopilot in this X-Plane session: restart X-Plane"
+    "X-Plane's autopilot is holding altitude on trim alone (its elevator servo at 0), as "
+    "after the SF50 has flown on its autopilot in this X-Plane session: restart X-Plane"
 )
 
 
@@ -350,19 +357,32 @@ class Runner:
     def _run_watched(self, step: Step) -> dict[str, Any]:
         """``run_step``, then a look at X-Plane's autopilot (``XPLANE_TRIM_ONLY``)."""
         r = self.run_step(step)
-        if self.xplane_state is None:
-            try:
-                v = self.bridge.read(AP_TYPE, TRIM_ONLY)
-            except Exception:  # noqa: BLE001 - a look, not the test: the next step reports
-                v = {}
-            if v.get(AP_TYPE) == AIRLINER_AP and v.get(TRIM_ONLY) == 1:
-                self.xplane_state = XPLANE_TRIM_ONLY
-                self.log(f"⚠ {XPLANE_TRIM_ONLY}")
+        if self.xplane_state is None and self._trim_only() and self._trim_only(again=True):
+            self.xplane_state = XPLANE_TRIM_ONLY
+            self.log(f"⚠ {XPLANE_TRIM_ONLY}")
         # The sim's checks only: a misheard phrase is the recogniser's, whatever
         # the autopilot does.
         if self.xplane_state is not None and any(not c["ok"] for c in r.get("sim") or ()):
             r["xplane_state"] = self.xplane_state
         return r
+
+    def _trim_only(self, again: bool = False) -> bool:
+        """An airliner autopilot on altitude hold, its elevator servo at exactly 0
+        (``again``: looked at once more, ``TRIM_ONLY_RECHECK_SEC`` later)."""
+        if again:
+            time.sleep(TRIM_ONLY_RECHECK_SEC)
+        try:
+            v = self.bridge.read(AP_TYPE, SERVOS_ON, VERTICAL_MODE, SERVO_PITCH)
+        except Exception:  # noqa: BLE001 - a look, not the test: the next step reports
+            return False
+        servo = v.get(SERVO_PITCH)
+        return (
+            v.get(AP_TYPE) == AIRLINER_AP
+            and v.get(SERVOS_ON) == 1
+            and v.get(VERTICAL_MODE) == ALT_HOLD
+            and servo is not None
+            and servo == 0.0
+        )
 
     # ------------------------------------------------------------------
     def run_step(self, step: Step) -> dict[str, Any]:

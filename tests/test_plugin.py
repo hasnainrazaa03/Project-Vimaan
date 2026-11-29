@@ -1468,16 +1468,23 @@ def test_no_power_and_unknown_causes(flying):
 AP_TYPE = "sim/aircraft/autopilot/preconfigured_ap_type"
 TRIM_ONLY = "sim/cockpit2/autopilot/st55_trim"
 VERTICAL_MODE = "sim/cockpit2/autopilot/altitude_mode"
+SERVO_PITCH = "sim/joystick/servo_pitch_ratio"
+
+
+def _altitude_hold(xp, ap_type, servo_pitch, st55_trim):
+    xp.datarefs[AP_TYPE] = ap_type
+    xp.datarefs[VERTICAL_MODE] = 6
+    xp.datarefs[SERVO_PITCH] = servo_pitch
+    xp.datarefs[TRIM_ONLY] = st55_trim
 
 
 def test_altitude_hold_on_trim_alone_is_called_out_once(flying):
     # After the SF50 flew on its autopilot, X-Plane held the 737's altitude on
-    # trim alone and it zoomed to 7,400 ft/min (2026-11-27/28).
+    # trim alone and it zoomed to 7,400 ft/min (2026-11-27/28): the elevator
+    # servo at exactly 0, X-Plane's st55_trim on and off.
     module, plugin, xp = flying
     plugin._trim_only = module.TrimOnlyWatch(hold_sec=0.0)
-    xp.datarefs[AP_TYPE] = 1
-    xp.datarefs[VERTICAL_MODE] = 6
-    xp.datarefs[TRIM_ONLY] = 1
+    _altitude_hold(xp, ap_type=1, servo_pitch=0.0, st55_trim=0)
     before = len(xp.spoken)
     plugin._flight_loop()
     plugin._flight_loop()  # still so: said once
@@ -1485,7 +1492,7 @@ def test_altitude_hold_on_trim_alone_is_called_out_once(flying):
         "Caution: autopilot pitch isn't working. Watch your altitude, and restart X-Plane."
     ]
     (e,) = events(plugin, "autopilot_trim_only")
-    assert e["said"] == xp.spoken[-1] and set(e["servo"]) == {"pitch", "roll", "yaw"}
+    assert e["said"] == xp.spoken[-1] and e["servo"]["pitch"] == 0.0 and e["st55_trim"] == 0
     assert events(plugin, "speak")[-1]["cmd"] is None  # not a reply to a command
     xp.datarefs[VERTICAL_MODE] = 4  # V/S, then altitude hold again
     plugin._flight_loop()
@@ -1494,13 +1501,21 @@ def test_altitude_hold_on_trim_alone_is_called_out_once(flying):
     assert len(events(plugin, "autopilot_trim_only")) == 2
 
 
-def test_trim_alone_on_other_autopilots_is_not_called_out(flying):
+@pytest.mark.parametrize(
+    "ap_type, servo_pitch, st55_trim",
+    [
+        (1, -0.04, 1),  # a healthy 737 trimming hard: st55_trim on, the servo working (#124)
+        (2, 0.0, 1),  # a GFC 700 (the SF50, the C172): its own way
+    ],
+)
+def test_no_call_out_while_the_servo_works_or_on_other_autopilots(
+    flying, ap_type, servo_pitch, st55_trim
+):
     module, plugin, xp = flying
     plugin._trim_only = module.TrimOnlyWatch(hold_sec=0.0)
-    xp.datarefs[AP_TYPE] = 2  # a GFC 700 (the SF50, the C172)
-    xp.datarefs[VERTICAL_MODE] = 6
-    xp.datarefs[TRIM_ONLY] = 1
+    _altitude_hold(xp, ap_type, servo_pitch, st55_trim)
     before = len(xp.spoken)
+    plugin._flight_loop()
     plugin._flight_loop()
     assert xp.spoken[before:] == [] and events(plugin, "autopilot_trim_only") == []
 

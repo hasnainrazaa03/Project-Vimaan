@@ -368,15 +368,20 @@ def test_the_talk_key_sends_no_ask(tmp_path, fake_voice):
 
 
 # ---- X-Plane's airliner autopilot on trim alone (after the SF50, 2026-11-28) ----
+def _autopilot(ap_type, servo_pitch):
+    return {
+        scenario.AP_TYPE: ap_type,
+        scenario.SERVOS_ON: 1,
+        scenario.VERTICAL_MODE: scenario.ALT_HOLD,
+        scenario.SERVO_PITCH: servo_pitch,  # a list: one per read
+    }
+
+
 def test_trim_alone_on_an_airliner_autopilot_marks_the_failures_after_it(tmp_path, fake_voice):
-    b = FakeBridge(
-        tmp_path / "e.jsonl",
-        {
-            "sim/a": 0,
-            scenario.AP_TYPE: scenario.AIRLINER_AP,
-            scenario.TRIM_ONLY: [0, 1, 0],  # seen after the second step, then gone
-        },
-    )
+    # Read after each step: working after the first; at exactly 0 after the
+    # second, and again a second later.
+    readings = {"sim/a": 0, **_autopilot(scenario.AIRLINER_AP, [-0.05, 0.0, 0.0])}
+    b = FakeBridge(tmp_path / "e.jsonl", readings)
     logged = []
     runner = Runner(b, log=logged.append)
     first, second, third, fourth = runner.run(
@@ -397,10 +402,16 @@ def test_trim_alone_on_an_airliner_autopilot_marks_the_failures_after_it(tmp_pat
     assert "X-Plane's state: altitude hold on trim alone" in scenario.line(third)
 
 
-def test_trim_alone_is_how_other_autopilots_fly(tmp_path, fake_voice):
-    # An S-TEC or GFC 700 aircraft may hold altitude on trim: only the
-    # airliner autopilot (the 737's, the MD-82's) is marked.
-    b = FakeBridge(tmp_path / "e.jsonl", {"sim/a": 0, scenario.AP_TYPE: 2, scenario.TRIM_ONLY: 1})
+@pytest.mark.parametrize(
+    "ap_type, servo_pitch",
+    [
+        (scenario.AIRLINER_AP, [0.0, -0.02]),  # 0 for a moment (starting), then working
+        (scenario.AIRLINER_AP, -0.04),  # a healthy 737, X-Plane's st55_trim on or not
+        (2, 0.0),  # an S-TEC or GFC 700 aircraft may hold altitude on trim: its own way
+    ],
+)
+def test_nothing_marked(tmp_path, fake_voice, ap_type, servo_pitch):
+    b = FakeBridge(tmp_path / "e.jsonl", {"sim/a": 0, **_autopilot(ap_type, servo_pitch)})
     runner = Runner(b, log=lambda line: None)
     (r,) = runner.run([Step("x", sim=(equals("a on", "sim/a", 1),))])
     assert not r["ok"] and "xplane_state" not in r and runner.xplane_state is None
