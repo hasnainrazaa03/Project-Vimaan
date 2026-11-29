@@ -519,7 +519,9 @@ class Runner:
                 r["not_recorded"] = True
         if wav is None:
             wav = voice_mod.synthesize(phrase, self.voice or voice_mod.DEFAULT_VOICE)
-        said = dict(self.bridge.hear_wav(wav))
+        # Quiet before it, so the wake word measures its background on the
+        # file, not the room (voice.WAKE_LEAD_MS).
+        said = dict(self.bridge.hear_wav(voice_mod.wake_lead(wav)))
         if said.get("woke") is False:
             said["outcome"] = said.get("outcome") or "no_wake"
         command = wake_command(phrase)

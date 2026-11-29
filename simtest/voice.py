@@ -111,6 +111,30 @@ def synthesize(
     return path
 
 
+# A wake step's sound gets this much quiet before it. The wake word measures
+# the background in the 3 s before the phrase (vimaan_nlu.wake_word.FLOOR_SEC)
+# and takes speech to be twice as loud; the bridge plays the file into the
+# detector clean, so with the built-in mic that background was the room (X-Plane
+# from the speakers), as loud as the speech, and commands were lost or cut short.
+# With the quiet in the file every background scored as a headset does (99 of
+# 126 on ~/Vimaan_Logs/measuring/wake_mic, 2026-11-29). How loud a room may be
+# is measured there, not in the sim.
+WAKE_LEAD_MS = 3000
+
+
+def wake_lead(src: Path | str, cache_dir: Path | None = None) -> Path:
+    """A copy of ``src`` with ``WAKE_LEAD_MS`` of quiet before it, cached in the
+    voice folder (a recording of the pilot's is never changed)."""
+    src = Path(src)
+    folder = cache_dir or default_log_dir() / "test" / "voice"
+    folder.mkdir(parents=True, exist_ok=True)
+    key = hashlib.sha1(f"{src.resolve()}|{WAKE_LEAD_MS}".encode()).hexdigest()[:16]
+    dst = folder / f"wake_{key}.wav"
+    if not dst.exists() or dst.stat().st_mtime < src.stat().st_mtime:
+        lead_silence(src, dst, WAKE_LEAD_MS)
+    return dst
+
+
 def lead_silence(src: Path, dst: Path, ms: int) -> None:
     """``src`` with ``ms`` of quiet before it, written to ``dst``."""
     import wave
