@@ -120,3 +120,26 @@ def test_every_word_of_a_clean_command_can_be_heard():
                 if w not in words and w not in UNHEARD_OK:
                     missing.setdefault(w, r["text"])
     assert missing == {}
+
+
+def test_contractions_are_words_to_the_recogniser():
+    # They were dropped (only isalpha() words were kept), so "what's" was in
+    # neither grammar and was heard "modes our altitude" (2026-11-28).
+    schema = {
+        "ask_x": {"templates": ["what's our {reading}", "How’s the fuel?"], "slots": {}},
+    }
+    words = build_vocabulary(schema)
+    assert "what's" in words and "how's" in words  # a typographic apostrophe too
+    assert "what" not in words and "how" not in words  # not split into pieces
+
+
+def test_what_s_in_both_shipped_grammars_and_the_chat_contractions_out():
+    from vimaan_nlu.stt_vocabulary import load_question_vocabulary
+
+    commands, questions = load_vocabulary(), load_question_vocabulary()
+    assert "what's" in commands  # so a question on the talk key looks like one
+    assert "what's" in questions and "how's" in questions
+    # "let's" crept into garbled starts of the owner's held-out commands; the
+    # rest only appear in chat phrases (2026-11-29).
+    for w in ("let's", "that's", "i'm"):
+        assert w not in commands and w not in questions

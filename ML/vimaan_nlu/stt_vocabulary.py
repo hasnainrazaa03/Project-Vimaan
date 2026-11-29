@@ -40,7 +40,11 @@ EXTRA_WORDS = "to the and a first second left right both com radio feet".split()
 # as them. In-sim: "two" came back as "do" every time ("autopilot do on"), and
 # "flight" as "like" ("like director one on"). Both only appear in
 # conversational templates ("do you have the time", "what's the weather like").
-EXCLUDED_WORDS = {"do", "like"}
+# The contractions of the command texts other than "what's" (2026-11-29, five
+# decodes per clip): with "let's" in the grammar, two of the owner's held-out
+# commands came back with it in their garbled start ("let's you start fly two
+# turn off the logo lights") and were lost. They are only in chat phrases.
+EXCLUDED_WORDS = {"do", "like", "let's", "that's", "i'm"}
 # Terms the grammar holds whole, as the pilot says them. Vosk turns the
 # grammar's lines into a small bigram model, so a line "anti ice" makes that
 # pair likely, while a word on a line of its own is as likely anywhere. The
@@ -71,13 +75,21 @@ QUESTION_VOCABULARY_FILE = os.path.join(os.path.dirname(__file__), "question_wor
 _DIGIT_WORDS = dict(enumerate("zero one two three four five six seven eight nine".split()))
 
 
+# A contraction is one word to the recogniser ("what's", "how's"; Vosk's model
+# knows them). Until 2026-11-29 they were dropped here, so "what's" (141
+# question templates) was in neither grammar and was heard as "modes our
+# altitude" or "want slower altitude".
+_CONTRACTION = re.compile(r"[a-z]+'[a-z]+")
+
+
 def _words(text: str) -> list[str]:
-    text = re.sub(r"\{[^}]*\}", " ", text.lower()).replace("-", " ")
+    text = re.sub(r"\{[^}]*\}", " ", text.lower()).replace("-", " ").replace("’", "'")
     out = []
     for w in text.split():
+        w = w.strip(".,?!")
         if w.isdigit():
             out += [_DIGIT_WORDS[int(d)] for d in w]
-        elif w.isalpha():
+        elif w.isalpha() or _CONTRACTION.fullmatch(w):
             out.append(w)
     return out
 
