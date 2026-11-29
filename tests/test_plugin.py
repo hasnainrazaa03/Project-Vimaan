@@ -1465,6 +1465,46 @@ def test_no_power_and_unknown_causes(flying):
     assert xp.spoken[before:] == ["Autopilot disconnected."]
 
 
+AP_TYPE = "sim/aircraft/autopilot/preconfigured_ap_type"
+TRIM_ONLY = "sim/cockpit2/autopilot/st55_trim"
+VERTICAL_MODE = "sim/cockpit2/autopilot/altitude_mode"
+
+
+def test_altitude_hold_on_trim_alone_is_called_out_once(flying):
+    # After the SF50 flew on its autopilot, X-Plane held the 737's altitude on
+    # trim alone and it zoomed to 7,400 ft/min (2026-11-27/28).
+    module, plugin, xp = flying
+    plugin._trim_only = module.TrimOnlyWatch(hold_sec=0.0)
+    xp.datarefs[AP_TYPE] = 1
+    xp.datarefs[VERTICAL_MODE] = 6
+    xp.datarefs[TRIM_ONLY] = 1
+    before = len(xp.spoken)
+    plugin._flight_loop()
+    plugin._flight_loop()  # still so: said once
+    assert xp.spoken[before:] == [
+        "Caution: autopilot pitch isn't working. Watch your altitude, and restart X-Plane."
+    ]
+    (e,) = events(plugin, "autopilot_trim_only")
+    assert e["said"] == xp.spoken[-1] and set(e["servo"]) == {"pitch", "roll", "yaw"}
+    assert events(plugin, "speak")[-1]["cmd"] is None  # not a reply to a command
+    xp.datarefs[VERTICAL_MODE] = 4  # V/S, then altitude hold again
+    plugin._flight_loop()
+    xp.datarefs[VERTICAL_MODE] = 6
+    plugin._flight_loop()
+    assert len(events(plugin, "autopilot_trim_only")) == 2
+
+
+def test_trim_alone_on_other_autopilots_is_not_called_out(flying):
+    module, plugin, xp = flying
+    plugin._trim_only = module.TrimOnlyWatch(hold_sec=0.0)
+    xp.datarefs[AP_TYPE] = 2  # a GFC 700 (the SF50, the C172)
+    xp.datarefs[VERTICAL_MODE] = 6
+    xp.datarefs[TRIM_ONLY] = 1
+    before = len(xp.spoken)
+    plugin._flight_loop()
+    assert xp.spoken[before:] == [] and events(plugin, "autopilot_trim_only") == []
+
+
 def test_a_new_flight_is_not_a_disconnect(flying):
     _, plugin, xp = flying
     plugin.XPluginReceiveMessage(0, xp.MSG_PLANE_LOADED, 0)

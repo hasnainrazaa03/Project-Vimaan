@@ -186,3 +186,54 @@ def diagnose(
     else:
         cause = "unknown"
     return {"cause": cause, "detail": "; ".join(detail) or None, "say": CALLOUTS[cause]}
+
+
+# ---------------------------------------------------------------------------
+# X-Plane's airliner autopilot holding altitude on trim alone (2026-11-28)
+# ---------------------------------------------------------------------------
+# After the SF50 has flown on its autopilot, X-Plane's airliner autopilot
+# (preconfigured type 1: the Laminar 737 and MD-82) can hold altitude on trim
+# alone, as an S-TEC 55 does, until X-Plane restarts: its elevator servo stays
+# at 0 and the jet zooms (5,000 to 8,000 ft/min, the speed falling) or
+# porpoises, until the autopilot lets go near the stall. Reloading the jet
+# doesn't clear it. X-Plane shows it as st55_trim = 1 while altitude hold is
+# on. It is X-Plane's, not Vimaan's; the pilot is told once per altitude hold.
+AIRLINER_AP = 1  # sim/aircraft/autopilot/preconfigured_ap_type
+ALT_HOLD = 6  # sim/cockpit2/autopilot/altitude_mode
+TRIM_ONLY_SEC = 2.0  # seen this long: not a passing reading
+TRIM_ONLY_WARNING = (
+    "Caution: autopilot pitch isn't working. Watch your altitude, and restart X-Plane."
+)
+
+
+class TrimOnlyWatch:
+    """When to warn: once per altitude hold, once trim alone has lasted
+    ``hold_sec`` on an airliner autopilot."""
+
+    def __init__(self, hold_sec: float = TRIM_ONLY_SEC) -> None:
+        self.hold_sec = hold_sec
+        self._since: float | None = None
+        self._warned = False
+
+    def update(
+        self,
+        now: float,
+        *,
+        ap_type: int | None,
+        trim_only: int | None,
+        servos_on: int | None,
+        vertical_mode: int | None,
+    ) -> bool:
+        """True at the moment to warn."""
+        if servos_on != 1 or vertical_mode != ALT_HOLD:
+            self._since, self._warned = None, False  # the next altitude hold may warn
+            return False
+        if ap_type != AIRLINER_AP or trim_only != 1:
+            self._since = None
+            return False
+        if self._since is None:
+            self._since = now
+        if self._warned or now - self._since < self.hold_sec:
+            return False
+        self._warned = True
+        return True
