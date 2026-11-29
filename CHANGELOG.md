@@ -6,6 +6,9 @@ The format is inspired by Keep a Changelog and this project aims to follow Seman
 
 ## [Unreleased]
 
+### Fixed
+- An engine's N1 or N2 heard as "an one" / "an two" is read as "n one" / "n two": the question grammar has "an" (for "give me an update") and it sounds like the letter. Generated voices: N1/N2 questions right 23 → 88 of 210, nothing else changed.
+
 ### Added
 - The wake word finds where the command after "hey copilot" starts and ends with a **speech detector** (Silero VAD, MIT, `scripts/fetch_vad_model.py`) instead of loudness. With a laptop's built-in microphone and the sim through its speakers, loudness lost every command once the background was louder than the voice (0 of 126 on the bench at 737 level); the detector keeps 111 of 126, and is as good as loudness elsewhere. Without the model file the wake word falls back to loudness.
 
