@@ -133,6 +133,7 @@ hey
 high
 hours
 how
+how's
 hundred
 i
 in
@@ -299,6 +300,7 @@ vimaan
 way
 we
 what
+what's
 wheels
 when
 where

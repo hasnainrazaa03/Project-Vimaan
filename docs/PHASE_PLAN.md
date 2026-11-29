@@ -1289,6 +1289,29 @@ up, and "what's the heading" sets heading mode.
   grammar garbled: "how long will our fuel last" (was "how longer lower
   fuel"), "what the outside temperature" (was "what the"), "how far to the
   next way point" (was "how"), "what the wind" (was "what the window").
+- **Contractions (2026-11-29).** The grammar builder kept only words made of
+  letters, so every contraction was dropped: "what's" (in 141 question
+  templates) was in neither grammar, and the readiness sweep heard "what's our
+  altitude" as "modes our altitude" or "want slower altitude", so nothing was
+  answered (32 of tier 4's 34 failures). The builder now keeps them. The
+  question grammar gains "what's" and "how's". The command grammar gains
+  "what's" only (owner's choice), so a question on the talk key or after the
+  wake word looks like one and goes to the question grammar. "let's",
+  "that's" and "i'm" stay out: with "let's" in, two of the owner's held-out
+  commands came back with it in their garbled start.
+  - Measured with five decodes per clip, since Vosk isn't repeatable on
+    borderline clips (one clip, ten fresh recognisers: "feet per minute" 8,
+    "feet for minute" 2). In the owner's voice nothing changed on any set
+    (their "what's" mostly came out "what", which the question model already
+    read). Six generated voices: the question key went from 652 to 812 right
+    of 990 decodes, the talk key from 454 to 658, commands from 2,699 to 2,715
+    of 3,150, with no clip reliably worse. The "what's only" command option
+    was chosen after seeing the held-out results, so those can't vouch for it.
+    The scripts and results are in `~/Vimaan_Logs/measuring/whats`.
+  - The real-voice fixtures rebuilt with the new grammar heard all 175 clips
+    exactly as before (only the grammar fingerprint changed). The model gate
+    for v28 gave the same result as when it passed (89/29/0 real voice, gold
+    127/127, held-out 48/9/0). The question gate doesn't use the grammars.
 - [x] **Part A (no retraining):** 12 question families in the command table
   (`answer`, never `handler`: not actionable); answers in the cockpit's units
   (`vimaan_nlu.answers`); the question key (Shift+Z, "Vimaan: ask a
