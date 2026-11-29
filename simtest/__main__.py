@@ -344,6 +344,14 @@ def _run(args: argparse.Namespace) -> int:
         if (why := _model_lacks(args.checklist, state)) is not None:
             print(f"✕ {why}", file=sys.stderr)
             return 2
+        if name in tier1.AIRLINER_AP and (
+            since := scenario.sf50_autopilot_since(state.get("events"))
+        ):
+            print(
+                f"⚠ The SF50's autopilot flew in this X-Plane session (from {since[11:16]}):"
+                f" X-Plane may now hold the {name}'s altitude on trim alone, and it zooms."
+                " Restart X-Plane for a clean run."
+            )
         started = datetime.now().isoformat(timespec="seconds")
         if args.text:
             runner = scenario.Runner(br, voice=None)
@@ -400,6 +408,7 @@ def _run(args: argparse.Namespace) -> int:
                 else (f"recordings {args.recordings}" if recordings is not None else args.voice),
                 "flap_limits": limits,
                 "summary": total,
+                "xplane_state": runner.xplane_state,
                 "steps": results,
             },
         )
@@ -411,6 +420,11 @@ def _run(args: argparse.Namespace) -> int:
             else ""
         )
         print(f"{name}: {total['passed']}/{total['steps']} passed{heard}. Report: {path}")
+        if runner.xplane_state:
+            print(
+                f"⚠ {name}: {runner.xplane_state}. Sim checks that failed after it"
+                " (marked) are X-Plane's, not Vimaan's."
+            )
     if args.quit:
         br.disable()
         xplane.quit_xplane()
