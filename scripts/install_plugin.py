@@ -11,7 +11,7 @@ Usage::
     python scripts/install_plugin.py --xplane "/path/to/X-Plane 12"
     python scripts/install_plugin.py --xplane "..." --dry-run
     python scripts/install_plugin.py --xplane "..." --model v10
-    python scripts/install_plugin.py --xplane "..." --model v26 --question-model q1
+    python scripts/install_plugin.py --xplane "..." --model v28 --question-model q2
 
 A question model (Tier 4, ``qN``) is installed only when named: it changes
 what Vimaan answers, so it goes in by choice, never as "the latest".

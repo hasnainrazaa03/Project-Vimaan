@@ -7,32 +7,108 @@ distributed as **GitHub Release assets**.
 - Git LFS (which previously held `*.safetensors` / `*.bin`) was **retired on
   2026-06-30**, along with a history rewrite that purged the weight blobs.
 
+Vimaan runs two models side by side: a **command model** (`vN`) and a
+read-only **question model** (`qN`). Install both: answering questions is the
+question model's job, and the command model itself knows only two (the time
+and a status report).
+
+## Current releases
+
+| Release tag | Model | Notes |
+| --- | --- | --- |
+| `model-v28` | command model v28: 40 intents, including `None` | the shipped one; marked "Latest" |
+| `model-q2` | question model q2: 13 intents, including `None`; answers, never acts | the shipped one; runs beside v28 |
+| `model-v11` | command model v11 | older |
+| `model-v10` | command model v10 | older |
+
+Each release has one asset, `vimaan-nlu-<version>.tar.gz`: about 245 MB, and
+about 260 MB once unpacked. (`v0.1.0` is a code release, not a model.) The gate
+results of v28 and q2 are in the [README](../README.md#current-results).
+
 ## Install a published model
 
 ```bash
-scripts/fetch_model.sh            # latest model-* release
-scripts/fetch_model.sh v10        # a specific version
+scripts/fetch_model.sh v28        # the command model
+scripts/fetch_model.sh q2         # the question model
+scripts/fetch_model.sh            # the newest command model (model-v*), never a question model
 ```
 
-This downloads and extracts the checkpoint into
-`ML/models/vimaan_nlu_model_best/<version>/`, which is where the plugin,
-dashboard, and `predict.py` look for it.
+- It extracts the model into `ML/models/vimaan_nlu_model_best/<version>/`.
+- It uses the GitHub CLI (`gh`) when it is installed and logged in. Otherwise
+  it downloads with `curl` from the public release URL,
+  `https://github.com/<owner>/<repo>/releases/download/model-<version>/vimaan-nlu-<version>.tar.gz`;
+  then a version must be given.
+- With no version, it picks the highest `model-vN` by number (so `model-v28`
+  beats `model-v9`). A question model is only fetched by name.
+- The repository is read from the `origin` remote, and is
+  `hasnainrazaa03/Project-Vimaan` if that can't be read.
+
+## Put it in X-Plane
+
+Fetching changes nothing in X-Plane. The plugin uses the copies that
+`install_plugin.py` puts into X-Plane, not the repo's folder:
+
+```bash
+python scripts/install_plugin.py --xplane "/path/to/X-Plane 12" --model v28 --question-model q2
+# --dry-run to preview
+```
+
+- It copies the plugin, the runtime `vimaan_nlu` package, the named models and
+  the Vosk model (if fetched) into `<X-Plane 12>/Resources/plugins/PythonPlugins/`.
+- Without `--model` it takes the highest `vN` in the repo. A question model is
+  installed only when named.
+- The plugin's voice worker loads the **newest** `vN` and the newest `qN` under
+  `PythonPlugins/ML/models/vimaan_nlu_model_best/`. Installing an older version
+  does not remove a newer one already there: to roll back, delete the newer
+  folder there as well.
+
+The full setup, including XPPython3 and its Python packages, is in the
+[README quick start](../README.md#quick-start-from-a-fresh-clone).
 
 ## Publish a model (maintainers)
 
+Publish only a model that passed its gate (`scripts/model_gate.py`, or
+`scripts/question_gate.py` for a question model). Publish the question model
+first: GitHub marks the most recently created release "Latest", and that should
+be the command model.
+
 ```bash
-scripts/publish_model.sh v10      # tars ML/models/.../v10 and uploads it
-                                  # to the GitHub Release tagged "model-v10"
+scripts/publish_model.sh q2 notes-q2.md     # model-q2
+scripts/publish_model.sh v28 notes-v28.md   # model-v28, now "Latest"
 ```
 
-Both scripts require an authenticated `gh` CLI.
+It needs `gh` (logged in, with rights to create releases), `tar` and
+`python3`. What it does:
+
+1. **Copies** `ML/models/vimaan_nlu_model_best/<version>/` to a temporary
+   folder. In the copy, `train_manifest.json`'s paths inside the repo are made
+   repo-relative: the trainer records absolute paths, with the machine's user
+   name in them, and the release is public. The model files are packed
+   unchanged.
+2. **Refuses to publish** if any `.json` file in the copy still contains your
+   home folder's path (for example a data file outside the repo).
+3. **Packs** `vimaan-nlu-<version>.tar.gz`, with the version folder at its top.
+4. **Creates the release** `model-<version>`, titled "Vimaan command model vN"
+   or "Vimaan question model qN" (a version starting with `q` is a question
+   model). The notes come from the notes file; without one, a one-line note
+   with the install command. If the release already exists, the archive
+   replaces its asset (`--clobber`) and the title and notes stay as they were.
+
+A new tag is created on the tip of `main` on GitHub. The commit the model was
+trained at is the `git_sha` in its `train_manifest.json`, which ships inside
+the archive together with `gate.json`.
+
+**The notes file.** v28's release notes are a model: what the model does,
+which model it pairs with, the install commands from a clone (fetch both, then
+`install_plugin.py`), and its gate results.
 
 ## Why Releases instead of LFS
 
 Git LFS counts model weights against the repository's LFS **storage and
 bandwidth quota** and bloats every clone. Release assets don't count against
 LFS quota, aren't pulled on `git clone`, and are versioned independently of the
-code. Each prod model is published under a `model-v<N>` tag.
+code. Each shipped model is published under a `model-vN` (command) or
+`model-qN` (question) tag.
 
 ## Note on reclaiming the old LFS storage
 

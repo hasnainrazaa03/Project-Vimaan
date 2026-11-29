@@ -1,8 +1,9 @@
 """Speech-to-text backend dispatch (Phase 7 / R-09).
 
 Lets the plugin transcribe captured audio with a selectable backend without
-rewriting audio capture. ``google`` is the default (online); ``vosk`` and
-``whisper`` are offline (no network). The recognizer (a
+rewriting audio capture. ``vosk`` is the default (offline, streaming, with
+Vimaan's grammars; see ``VoskStream``); ``google`` (online) and ``whisper``
+(offline) remain for comparison. The recognizer (a
 ``speech_recognition.Recognizer``) is injected, so this dispatch is
 unit-testable with a fake and imports without pulling ``speech_recognition``
 or any model.

@@ -52,7 +52,9 @@ aircraft, so the probe said "works" on the Baron and King Air, which have none.
 An aircraft that has one uses the sim's autothrottle datarefs or commands
 somewhere in its panel, 3D cockpit or scripts. Checked on 12.4.3: the 737 and
 A330 (in the .acf) and MD-82 (cockpit objects and scripts) do; the Baron, King
-Air C90B, C172, SR22 and Citation X don't. An aircraft's own A/T control (an
+Air C90B, C172, SR22 and Citation X don't, and nor does the SF50 (12.4.4: its
+only mention is a commented-out line; L.2, below). An aircraft without one gets
+"This aircraft has no autothrottle". An aircraft's own A/T control (an
 override) always counts.
 
 Each load is logged as an `aircraft` event with the full profile.
@@ -120,7 +122,7 @@ aircraft folders. `scripts/check_xplane_refs.py` re-checks every name.
 - In flight, `servos_on` and `servos2_on` were ignored. The fix: press the toggle once the state has been read, on every aircraft.
 - The FCU knobs: `laminar/A333/autopilot/{speed,heading,altitude,vertical}_knob_{pull,push}`. Pull = selected, push = managed. Heading push engages GPS steering (managed NAV); altitude push engages `sim/autopilot/FMS` (managed vertical), read from `fms_vnav`. Override `airbus_fcu` maps LNAV and VNAV to them.
 - A/THR: `laminar/A333/autopilot/a_thr_toggle`. Override `airbus_fcu` covers both.
-- The ENG MODE selector is `laminar/A333/switch/eng_mode_{left,right}`. In flight, a restart cranked 20 s with the fuel lever at cutoff; the turbine start now opens it at 20% N2.
+- The ENG MODE selector is `laminar/A333/switch/eng_mode_{left,right}`. In flight, a restart cranked 20 s with the fuel lever at cutoff; the turbine start now opens it at 20% N2. Since 2026-11-19 its starts go through the mode selector and engine masters instead (X-Plane's starter didn't turn it): "Per-aircraft start steps", below.
 
 - **Probed 2026-11-07**, all 18 steps (session `vimaan_20261107_231419`):
   - **Works:** HDG, NAV, APP, back course, ALT HOLD, ALT ARM, V/S, LVL CHG, knots/Mach, the speed, V/S and altitude dials, STD, the altimeter setting, and the flap handle.
@@ -134,7 +136,7 @@ aircraft folders. `scripts/check_xplane_refs.py` re-checks every name.
 - **Probed 2026-11-07**, all 18 steps in one run with no disconnect (session `vimaan_20261107_232456`). It exercised layers 1, 2, 4 and 5 only.
   - **Works:** HDG, NAV, APP, back course, GPS steering, ALT HOLD, ALT ARM, V/S, LVL CHG (the FCS-65's IAS mode), the three dials, the altimeter setting, and the flap handle.
   - **No change:** VNAV.
-  - **"Works", but it's X-Plane, not the aircraft:** the autothrottle and knots/Mach. X-Plane's own autothrottle runs on any aircraft. The C90B has none in its cockpit: its `.acf` references no autothrottle dataref, while the 737's and the A330's do. Whether Vimaan should allow "autothrottle on" here is an open Part B decision.
+  - **"Works", but it's X-Plane, not the aircraft:** the autothrottle and knots/Mach. X-Plane's own autothrottle runs on any aircraft. The C90B has none in its cockpit: its `.acf` references no autothrottle dataref, while the 737's and the A330's do. Settled since: Vimaan searches each aircraft's files for an autothrottle and refuses "autothrottle on" where there is none, here included ("Why the files, for autothrottle", above).
   - STD was inconclusive: the altimeter was already at 29.92.
 
 The Citation X and the other default aircraft are in the L.2 findings below.
@@ -142,7 +144,10 @@ The Citation X and the other default aircraft are in the L.2 findings below.
 ## Tier 2 findings: radios and transponder (X-Plane 12.4.3, 2026-11-12)
 
 From each aircraft's xlua scripts, comment lines skipped (the A/T ARM lesson
-above). Not yet checked in the sim: that's the Tier 2 runner's job.
+above). Checked in the sim since by the Tier 2 runner (`simtest run tier2`):
+95/95 on these four (2026-11-13, v25), then on the five L.2 aircraft once
+the fixes in "L.2.3" below were in (2026-11-22), and on all nine in the
+readiness sweep (2026-11-27).
 
 X-Plane's own names, all in DataRefs.txt / Commands.txt:
 `radios/actuators/com{1,2}_standby_frequency_hz_833` (kHz),
@@ -177,8 +182,12 @@ first").
 ## Tier 3 findings: switches (X-Plane 12.4.3, 2026-11-14)
 
 From each aircraft's cockpit `.obj` (which dataref animates a switch, which
-command clicks it) and its xlua scripts, comment lines skipped. Not yet
-checked in the sim. Everything an aircraft's own scripts create with
+command clicks it) and its xlua scripts, comment lines skipped. Checked in
+the sim since by the Tier 3 runner (`simtest run tier3`): 127/127 on these
+four (2026-11-14, v26), then on the five L.2 aircraft (2026-11-22, its
+misses fixed in "L.2.3" below); in the readiness sweep (2026-11-27) it
+passed on eight of the nine, the ninth losing one step to the generated test
+voice ("prop heat" heard as "probe heat"). Everything an aircraft's own scripts create with
 `create_dataref` and no handler is read-only to other plugins (xlua
 `init.lua`), so its switch positions are read and its commands clicked.
 
@@ -421,28 +430,75 @@ frame, read back when the bug arrives. The S-Tec 55 (C172) and the Citation
 X's and MD-82's autopilots turned the right way every time in the relative
 checklist.
 
+## X-Plane's trim-only altitude hold (X-Plane 12.4.4, 2026-11-28)
+
+Found in the readiness sweep: on some sessions the 737 (and the MD-82)
+climbed at 5,000 to 8,000 fpm on altitude hold, the speed falling, or
+porpoised, until the autopilot let go near the stall. Vimaan had said, set
+and checked the right things. Checking a 737 after each flight of the night
+before, in order, it broke only after the SF50's.
+
+- **What it is.** After the SF50 has flown on its autopilot, X-Plane's
+  airliner autopilot (`preconfigured_ap_type` 1: the Laminar 737 and MD-82)
+  can hold altitude on trim alone, as an S-TEC 55 does, until X-Plane
+  restarts. Its elevator servo stays at 0. Reloading the jet doesn't clear
+  it. The Citation X (type 0), King Air (9), SF50 and C172 (2) were
+  unaffected. Which part of the SF50's flight sets it off isn't known. It
+  is X-Plane's, not Vimaan's.
+- **The sign** is the elevator servo, `sim/joystick/servo_pitch_ratio`, at
+  exactly 0.0 with altitude hold on: 93 of 93 samples (5 a second) in the
+  broken state, 0 of about 100 on a healthy 737. X-Plane's own
+  `sim/cockpit2/autopilot/st55_trim` is no sign: it was 1 in only 28 of
+  those 93, and for 7 s on a healthy 737 trimming hard out of an air start's
+  dive (the servo working). The first warning (#124) used it and gave two
+  false alarms in its flight test; #125 switched to the servo.
+- **Vimaan warns the pilot** (`vimaan_nlu/disconnect.py`, `TrimOnlyWatch`):
+  an airliner autopilot on altitude hold with the servo at exactly 0 for
+  3 s gets "Caution: autopilot pitch isn't working. Watch your altitude, and
+  restart X-Plane.", once per altitude hold, logged as
+  `autopilot_trim_only` (with the servos and `st55_trim`, for the record).
+- **The test runner** flags it rather than failing Vimaan for it
+  (`simtest/scenario.py`, `XPLANE_TRIM_ONLY`, #123): it looks after each
+  step (twice, a second apart), marks every failed sim check from then on
+  with `xplane_state`, and warns at the start of a 737 or MD-82 run when the
+  SF50's autopilot flew earlier in the same X-Plane session. The SF50 is
+  last in `all` and `new` (`simtest/tier1.py`). The jets' landing and
+  restart failures in the sweep were this state.
+
 ## Engine start by type
 
 | Type | Sequence | Limit | Failure message |
 | --- | --- | --- | --- |
 | Piston | starter held until running | 20 s | "did not start. Check fuel, mixture and ignition." |
 | Jet | starter; fuel opens at N2 20% (the aircraft's own lever command if it has one, else `mixture_ratio` = 1); starter held until running and N2 ≥ 50% | 60 s | "did not spool up. N2 reached X percent. Check bleed air and the engine start switch." or "did not light ... Check fuel and ignition." |
-| Turboprop | the same, on N1 (gas generator), fuel at 13% | 60 s | the same, with N1 |
+| Turboprop | the same, on N1 (gas generator), fuel at 13%, its igniters on while it cranks | 60 s | the same, with N1 |
 | Electric | refused: "is electric and has no starter" | — | — |
 
 Every step is logged: `crank_begin` (start type, fuel lever, core speed),
 `fuel_on` (how it was opened), and `crank_end` (peak core speed, fuel on, result).
 
-### Per-aircraft start steps (L.2, 2026-11-22)
+A jet's starter runs on air. With no starting air in any duct, an aircraft
+whose profile says how to start its APU gets "No starting air. Starting the
+A P U first." (up to 180 s for the APU), then the engine; one without says
+"... did not turn. No starting air: start the A P U." With air in only one
+duct, a profile's `crossfeed` steps lead it across to the other engine.
+
+### Per-aircraft start steps (2026-11-19 and L.2, 2026-11-22)
 
 Before the usual jet start, an aircraft can need its APU's air (Override
-settings `apu_start`, `apu_bleed`) or its own buttons (`engine_steps`). Each
-was found by hand on the runway (`~/Vimaan_Logs/measuring/l2/start_steps_probe.py`).
+settings `apu_start`, `apu_bleed`), its air led across (`crossfeed`), its
+engine control to do the start (`fadec_start`), or its own buttons
+(`engine_steps`). The 737's and A330's come from each aircraft's own
+autostart script (`B738.Z.autostart`, `A333.Z.autostart`), flown in the
+restart flight on 2026-11-19; the other three were found by hand on the
+runway in L.2 (`~/Vimaan_Logs/measuring/l2/start_steps_probe.py`).
 APU steps: `once`, `hold_for` (seconds), `hold_until` (a dataref reaches a
 value), and `once_unless` (press a toggle only when its state is below a value).
 
 | Aircraft | Before the start | Found |
 | --- | --- | --- |
+| 737-800 (`b738_apu`) | APU switch to ON, then held at START until the APU runs; APU bleed on. Its APU's air fills the left and center ducts, not the right, so for engine 2 the packs that are on go off (its right isolation valve opens, as its autostart does) and back on once the engines run (`crossfeed`). | Without air neither engine turned; on the APU's air engine 2 didn't turn with the packs on, and started 15 s after they went off. Restart 34/34: APU running 43 s after "No starting air", both engines 20 s later |
+| A330-300 (`a333_engines`) | Batteries 1 and 2 on; APU BAT held 2 s; APU MASTER; APU START held until the starter shows START; APU bleed. Then the engine mode selector to IGN/START and each engine's master on, and its engine control starts it (`fadec_start`, up to 90 s). | X-Plane's starter didn't turn it even with the APU's air; through the selector and master, its FADEC took it to idle in 35 s. Restart 34/34 |
 | Citation X (`citx_engines`) | APU master on (`once_unless`: a running start leaves it on, and a press turns it off); APU starter switch held until the APU runs; APU bleed switch up. Ignition stays NORM. | Without air its starter turned nothing (11.9 % N2 for 60 s); with it, 2.5 to 64 % N2 |
 | MD-82 (`md82_engines`) | Fuel pump 1 held 2 s (its APU starts only with the pump spinning); APU start held to 95 % N1; the APU onto both buses (`once_unless` each); APU bleed on. Its ignition knob is cosmetic. | With air but no bus ties, two of three buses read 0 V and the core stayed at 0 %; tied, both engines to 52.8 % N2 |
 | SF50 (`sf50_engine`) | `engine_steps`. Stop: ignition knob down, then START/STOP. Start: knob up, then START/STOP, taken only below 9 % N2 (`start_below_pct`; Vimaan waits, up to 60 s); its engine control does the rest. | X-Plane's shut-down left it running (its script restarts it); with its buttons, off, then 0 to 56 % N2 in 40 s |

@@ -1,110 +1,54 @@
 # Features
 
-A snapshot of what Project Vimaan currently does. For what's *planned*, see [docs/ROADMAP.md](docs/ROADMAP.md).
+A snapshot of what Project Vimaan does today (November 2026). How to set it up and use it is in the [README](README.md); every command and question, with examples, is in [docs/COMMANDS.md](docs/COMMANDS.md); the plan and its history are in [docs/PHASE_PLAN.md](docs/PHASE_PLAN.md).
 
-## Current
+## Talking to it
 
-### Voice → action
-- Hold-to-talk capture (`Z` hotkey, or any yoke/joystick button bound to the
-  `vimaan/push_to_talk` command) inside X-Plane, with speech capture and
-  transcription run **off the simulator's main thread** so the sim never blocks.
-- **Selectable speech backend** via `VIMAAN_STT_BACKEND`: `google` (online, default),
-  or `vosk` / `whisper` / `sphinx` for fully **offline** operation — see
-  [docs/OFFLINE_STT.md](docs/OFFLINE_STT.md).
-- **Microphone health check** — a dead or muted mic is detected from the captured
-  audio's RMS level and reported, instead of failing with a confusing "didn't catch that".
-- Aviation number normalization: phonetic digits (`"two seven zero"` → `270`),
-  ATC group form (`"one five thousand"` → `15000`), spoken decimals
-  (`"one one eight decimal seven five"` → `118.75`), and compound cardinals
-  (`"seven thousand five hundred"` → `7500`).
-- **Phonetic read-back** of every executed command through `xp.speakString`
-  ("Heading two seven zero", using `niner` for 9) for closed-loop confirmation.
+- **Talk key** (hold `Z`, or a yoke button bound to `vimaan/push_to_talk`) for commands.
+- **Question key** (hold `Shift`+`Z`, or `vimaan/ask`): only ever answered, never acted on.
+- **Wake word** "hey copilot", in one breath or after a pause; on by default, with a chime.
+- **Offline speech recognition** (Vosk), decoded while you speak against a grammar of cockpit words (a command grammar and a question grammar), so the reply comes a few hundred milliseconds after you stop.
+- Spoken numbers as pilots say them: "two seven zero", "one five thousand", "one two one decimal five", "flight level three five zero", "niner".
+- One command at a time: two in one breath are refused.
 
-### Joint NLU model
-- DistilBERT-based **joint intent + slot** model (`JointIntentAndSlotModel`): a shared
-  encoder with an intent-classification head and a BIO token-tagging head, trained on a
-  summed cross-entropy loss.
-- **17 intent classes** — 13 actionable commands (autopilot, altitude, flight level, COM
-  tuning, gear, flaps, flight director, parking brake, engines), 3 conversational intents,
-  and an out-of-scope `None` reject class that improves precision on real commands.
-- **6 slot types** (`altitude`, `degrees`, `flight_level`, `frequency`, `com_port`,
-  `state`) over 13 BIO tags.
-- **98.9% intent accuracy, 0.967 macro-F1, and 0.99 slot F1 on a held-out test set**
-  that ships with the checkpoint (`holdout_test.jsonl`) so results are reproducible.
-- **~5.9 ms** inference (p95 6.1 ms) on CPU; **~3.1 ms** via the ONNX backend.
-- Versioned training pipeline that never overwrites prior runs.
+## What it does
 
-### Inference backends
-- **torch** (default), optionally **dynamic int8-quantized** — ~48% smaller weights with
-  no measured macro-F1 change.
-- **ONNX Runtime** backend (`VIMAAN_BACKEND=onnx`) — ~2× faster than torch fp32 with
-  verified numerical parity. It duck-types the torch model, so every handler is unchanged.
+- **Autopilot:** on/off, heading, altitude, flight level, speed and Mach, vertical speed, modes, autothrottle, flight director, yaw damper.
+- **Relative commands:** "descend two thousand feet", "turn left twenty degrees", "speed up ten knots".
+- **Radios and navigation:** COM and NAV active/standby and swaps, course, transponder code and mode, altimeter.
+- **Aircraft:** gear, flaps, speed brakes, autobrake, lights, signs, anti-ice, electrical, fuel pumps, engines (including each jet's start procedure), parking brake.
+- **Questions:** flight data, fuel and endurance, radios, transponder, autopilot modes, switches, engine readings, next waypoint, phase of flight, time.
+- **Checklists:** before takeoff to shutdown, each item read, checked in the sim and offered to set if wrong; optional suggestions at phase changes.
 
-### Safety & validation
-- **Declarative slot validators** (range / enum / wrap / reject) as a single source of
-  truth, enforced at dispatch — heading wraps into 0–360°, out-of-range altitudes and
-  frequencies are rejected before any dataref is written.
-- **Flight-context safety interlocks** — gear up below 1000 ft AGL, engine shutdown in
-  flight, and parking brake above 5 kt require the pilot to repeat the command to confirm.
-  Rules **fail safe**: if a relevant dataref is unavailable, the situation is treated as
-  risky rather than silently skipped.
-- **Confidence floor** — predictions below 0.55 are never dispatched; the copilot asks the
-  pilot to repeat instead of acting on a low-certainty guess.
-- **Idempotent state reconciliation** — binary systems read their current dataref and act
-  only when it differs from the request, so "autopilot off" can never turn it on.
+## Keeping it safe
 
-### Data pipeline
-- Schema-driven synthetic dataset generation from a single source-of-truth config.
-- Two-strategy LLM augmentation: **Pegasus** paraphrasing and **FLAN-T5** generation.
-- Automated cleaning that drops paraphrases which lost a slot value or a numbered
-  instance (e.g. the `2` in `toggle_engine_2`).
-- Offset-mapping BIO label alignment with word-boundary anchoring.
-- Final merge + dedup + shuffle + normalization stage.
+- **Read-back:** after acting, Vimaan reads the sim back and says what actually happened.
+- **Validators** refuse values out of range (never clamped); a **0.55 confidence floor** means an unsure reading is never acted on.
+- **Safety rules** hold commands that are dangerous right now (gear up on the ground, flaps above their speed, engine shutdown in flight, an emergency squawk) until you confirm.
+- **Flight context:** a phase-of-flight tracker and envelope margins every second; opt-in **callouts** (speed, overspeed, flap speed, gear not down).
+- **Autopilot warnings:** disconnects called out with their likely cause; a warning when X-Plane's airliner autopilot is holding altitude on trim alone.
 
-### Training & evaluation
-- CLI-flagged trainer (`--dataset --epochs --lr --batch-size --max-length --device` …)
-  with **CUDA > MPS (Apple GPU) > CPU** auto-selection and early stopping.
-- **Stratified 3-way split** (70/15/15) with the held-out test rows persisted inside the
-  checkpoint, so evaluation measures true generalization.
-- **Provenance manifests** on every checkpoint: dataset SHA-256, row count, per-intent
-  distribution, git SHA, framework versions, and all hyperparameters.
-- Per-version metrics: intent accuracy, macro-F1, slot pair-F1, confusion matrices,
-  Cohen's κ, confidence and latency distributions.
-- **Live training telemetry** — a JSONL metrics stream plus a dependency-free real-time
-  monitor (`ML/training_monitor.py`) with live loss and validation charts.
-- Error-analysis script, batch evaluator across all versions, matplotlib visualizations,
-  and a canned regression command tester.
+## Aircraft
 
-### Plugin & deployment
-- X-Plane 12 + XPPython3 integration; auto-loads the latest model version on start.
-- **Self-test hotkey (Ctrl-Z)** — runs canned utterances through the full NLU → dispatch
-  path with speech bypassed, to verify the model and handlers without a microphone.
-- **Installer script** (`scripts/install_plugin.py`) that copies only the runtime pieces
-  into `<X-Plane>/Resources/plugins/PythonPlugins/`, with `--dry-run`.
-- Model checkpoints distributed as **GitHub Release assets**, not committed to the repo
-  (`scripts/fetch_model.sh` / `publish_model.sh`).
-- Per-session log file under `~/Vimaan_Logs/`.
+Profiled and flown in the sim with every test scenario: Beechcraft Baron 58, King Air C90B, Boeing 737-800, Airbus A330-300, Cessna 172, Cirrus SR22, Citation X, MD-82 and Vision SF50 (all X-Plane 12 defaults). Per-aircraft controls and overrides: [docs/AIRCRAFT_PROFILES.md](docs/AIRCRAFT_PROFILES.md).
 
-### Web dashboard
-- FastAPI + vanilla-JS single-page app (no build step): checkpoint browser with parsed
-  manifests, live inference, row-validated dataset upload, and start/stop training with
-  live loss curves and run metrics.
-- Binds to `127.0.0.1` by design — single-user, no auth.
+## Models
 
-### Project hygiene
-- **361 automated tests** (26 modules) running in under 10 s with no simulator,
-  microphone, GPU, or network required.
-- GitHub Actions CI on Python 3.11 + 3.12: ruff lint + format, **mypy**, compileall, and
-  pytest with coverage. Conventional Commits enforced by commitlint.
-- Pre-commit hooks including `detect-secrets`, large-file and private-key guards.
-- Pinned dependencies split across runtime / dev / dashboard / legacy requirement files.
-- Documentation in `docs/`: architecture, data sources, hardening log, model distribution,
-  offline STT, bugs, roadmap, structure, version control, production checklist.
+- **Command model v28** and **question model q2**: DistilBERT joint intent and slot models, quantized to int8 on CPU (p95 about 22 ms and 7 ms). Each passed its gate against the previous model; results in the [README](README.md#current-results).
+- Training data generated from the command table, with held-out phrasings, recognition noise and negatives; runs averaged into one model.
+- Published as GitHub Releases (`scripts/fetch_model.sh v28`, `scripts/fetch_model.sh q2`).
 
-## Out of scope (today)
+## Tools
 
-- Real avionics / DO-178C certification — **simulation only.**
-- Multi-turn dialog and per-aircraft profile switching.
-- Wake-word activation (push-to-talk only).
-- **Real-speech evaluation** — all reported metrics are measured on held-out *synthetic*
-  data. Real-ASR performance is not yet measured; see [docs/DATA_SOURCES.md](docs/DATA_SOURCES.md).
+- **Overlay** in the sim: what was heard, understood (with a confidence bar) and done, with a fading history.
+- **Automated sim testing** (`python -m simtest`): scenarios from tier 1 to landing, go-around, engine restart and the wake word, on nine aircraft, with reports.
+- **Dashboard** (`python -m dashboard`): flights, session logs, training runs and evaluations.
+- **Log report** (`python scripts/vimaan_log_report.py`).
+- `pytest` suite (about 3,850 tests), `ruff`, `mypy`, CI on every PR.
+
+## Not yet
+
+- Doing two commands from one breath (refused for now).
+- A conversational co-pilot (planned last, with a local model only).
+- Add-on aircraft profiles (the Zibo 737 is parked).
+- Windows and Linux: untested (developed and tested on macOS).

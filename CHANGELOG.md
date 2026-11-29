@@ -6,6 +6,36 @@ The format is inspired by Keep a Changelog and this project aims to follow Seman
 
 ## [Unreleased]
 
+## [2026-11-29] Models v28 + q2, published
+
+Everything since May, by phase; the details, measurements and decisions are in
+[docs/PHASE_PLAN.md](docs/PHASE_PLAN.md).
+
+### Added
+- **In-sim readiness and offline speech** (#24, #25): a separate voice worker process; Vosk speech recognition offline, decoded while you speak against a grammar of cockpit words; saved audio for testing; session telemetry.
+- **Overlay** (#26, #27; redesign #119, #120): what was heard, understood (with a confidence bar) and done, top left, with a fading history.
+- **Command table** (#28) as the one source of truth, and **training data v2** generated from it (#29).
+- **Tier 1, autopilot core** (#30–#34, #38–#42, v19): speed and Mach, vertical speed, modes, autothrottle, altimeter, flap positions; aircraft profiles.
+- **Autopilot-disconnect diagnostics** (#35): cause, log and callout.
+- **Automated testing in the sim** (#36–#40, later scenarios through #127): a test bridge and `python -m simtest`, scenarios from tier 1 to takeoff, landing, go-around, engine restart and the wake word.
+- **Tier 2, radios and navigation** (#43, #46, v25) and **Tier 3, switches** (#50–#60, v26).
+- **Tier 4, questions** (#64–#70, #76): the question key (Shift+Z) and a separate read-only question model (q1, then q2).
+- **Flight context** (#71–#76, #84): phase of flight and envelope margins every second; safety rules and opt-in callouts read them.
+- **Relative commands** (#85–#91, v27): "descend two thousand feet", "turn left twenty degrees".
+- **Five more aircraft** (L.2, #94–#103): Cessna 172, Cirrus SR22, Citation X, MD-82 and Vision SF50, with their engine starts.
+- **Two commands in one breath are refused** (#104): "One command at a time".
+- **Checklists** (#105–#108, v28): read, checked in the sim, wrong items offered to set.
+- **Wake word** "hey copilot" (#112–#118), on by default.
+- **Trim-only altitude-hold warning** (#123–#125): after the SF50 has flown on its autopilot, X-Plane can leave the 737's and MD-82's autopilot holding altitude on trim alone; Vimaan warns and the test runner flags it.
+
+### Changed
+- The grammar builder keeps contractions: "what's" is in both grammars, "how's" in the question grammar (#126).
+- The test voice gets 300 ms of quiet before it (#122), and wake steps 3 s (#127).
+- Models ship as GitHub Releases: **model-v28** (commands) and **model-q2** (questions) published; `scripts/fetch_model.sh` works without the GitHub CLI and picks the newest command model; `scripts/publish_model.sh` strips local paths from the model's metadata.
+- README and docs brought up to date, including setup from a fresh clone.
+
+## Earlier: folder reorganisation and the first docs
+
 ### Added
 - Comprehensive `README.md` rewrite with architecture diagram, command table, install + usage instructions, and links to all docs.
 - `requirements.txt` declaring every runtime / training dependency.

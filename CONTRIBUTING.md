@@ -12,6 +12,10 @@ Use this branch model:
 4. Push to `origin` and open PR.
 5. Merge after review and validation.
 
+`main` is protected: changes land only through a PR, the CI checks
+`lint-and-test (3.11)` and `lint-and-test (3.12)` must pass, and history stays
+linear (PRs are squash-merged; rebase a PR that falls behind `main`).
+
 ## Remote Roles
 
 - `origin`: source-of-truth repository (`hasnainrazaa03/Project-Vimaan`).
@@ -38,7 +42,9 @@ git push -u origin feature/short-description
 
 ## Commit Style
 
-Use clear, imperative commit messages. Suggested prefixes:
+Commit messages and PR titles follow [Conventional Commits](https://www.conventionalcommits.org/),
+checked in CI: `type(scope): summary`, header at most 100 characters
+(e.g. `fix(plugin): ...`, `feat(simtest): ...`, `docs(plan): ...`). Types:
 
 - `feat:` new functionality
 - `fix:` bug fix
@@ -58,13 +64,19 @@ PRs should include:
 
 ## Data and Model Artifacts
 
-- Avoid committing large generated artifacts unless intentionally versioning outputs.
+- Datasets and model weights are never committed. Models ship as GitHub
+  Releases: `scripts/publish_model.sh vN` (see [docs/MODEL_DISTRIBUTION.md](docs/MODEL_DISTRIBUTION.md));
+  a model replaces the shipped one only after `scripts/model_gate.py` (or
+  `scripts/question_gate.py`) passes.
 - Keep generated dataset versioning consistent (`_vN` pattern).
 - Document dataset generation parameters in PR description.
+- Grammar and safety-rule changes are measured first, and the measurement goes
+  in the PR.
 
 ## Documentation Requirements
 
-For any user-visible or workflow-impacting change, update at least one of:
+For any user-visible or workflow-impacting change, update what it touches
+(and when a new model is installed for use, publish it):
 
 - `README.md`
 - `CHANGELOG.md`
