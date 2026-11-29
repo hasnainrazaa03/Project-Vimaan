@@ -278,6 +278,12 @@ def _clean_asr_formatting(text: str) -> str:
     # Vosk heard "landing gear" as "landing get" / "landing it" three times in
     # flight; "landing" is only ever said before "gear".
     text = re.sub(r"\blanding (?:get|it)\b", "landing gear", text)
+    # The engine's N1/N2 heard as "an one" / "an two" (the question grammar has
+    # "an" for "give me an update", and it sounds like the letter): tier 4 in
+    # the sim on three aircraft, and the owner's voice check (2026-11-19).
+    # Generated voices, five decodes each: N1/N2 questions right 23 -> 88 of
+    # 210, nothing else changed (~/Vimaan_Logs/measuring/an_one, 2026-11-29).
+    text = re.sub(r"\ban (?=(?:one|two|1|2)\b(?!\s+(?:hundred|thousand)\b))", "n ", text)
     # Aviation abbreviations ASR emits for words the model was trained on.
     text = re.sub(r"\bfl(?=\s|\d|$)", "flight level ", text)
     text = re.sub(r"(?<=\d)ft\b|\bft\b", " feet", text)

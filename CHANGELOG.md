@@ -7,6 +7,7 @@ The format is inspired by Keep a Changelog and this project aims to follow Seman
 ## [Unreleased]
 
 ### Fixed
+- An engine's N1 or N2 heard as "an one" / "an two" is read as "n one" / "n two": the question grammar has "an" (for "give me an update") and it sounds like the letter. Generated voices: N1/N2 questions right 23 → 88 of 210, nothing else changed.
 - The trainer without `--dataset` takes the newest generator-v2 set (`aviation_v2_vN.jsonl`, or `questions_vN.jsonl` with `--select questions`), not the old pipeline's merged set that no shipped model has used since v11.
 
 ### Added

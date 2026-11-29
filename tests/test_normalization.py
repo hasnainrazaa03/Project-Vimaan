@@ -304,3 +304,18 @@ def test_a_number_that_starts_with_its_magnitude(text, expected):
 )
 def test_landing_get_is_landing_gear(heard):
     assert "landing gear" in normalize_aviation_input(heard)
+
+
+@pytest.mark.parametrize(
+    "heard, normalized",
+    [
+        ("what's the an one", "what's the n 1"),  # tier 4 in the sim, 2026-11-28/29
+        ("engine one an one", "engine 1 n 1"),
+        ("what's engine two an two", "what's engine 2 n 2"),
+        ("give me an update", "give me an update"),  # the reason "an" is in the grammar
+        ("an altitude of seven thousand", "an altitude of 7000"),
+        ("what is an one hundred", "what is an 100"),  # not an engine reading
+    ],
+)
+def test_an_one_heard_for_n_one(heard, normalized):
+    assert normalize_aviation_input(heard) == normalized
