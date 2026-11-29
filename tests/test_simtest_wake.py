@@ -77,6 +77,8 @@ class HearBridge:
 
 def test_the_runner_says_a_wake_step_on_the_open_mic(monkeypatch, tmp_path):
     monkeypatch.setattr(scenario.voice_mod, "synthesize", lambda text, v: tmp_path / "gen.wav")
+    played = []
+    monkeypatch.setattr(scenario.voice_mod, "wake_lead", lambda p: played.append(p) or p)
     step = scenario.Step("x", say="hey copilot gear down", wake=True)
     result = {"ok": True, "outcome": "executed", "heard": "gear down", "replies": ["Gear down"]}
     bridge = HearBridge(result)
@@ -98,6 +100,34 @@ def test_the_runner_says_a_wake_step_on_the_open_mic(monkeypatch, tmp_path):
     bridge = HearBridge({**result, "heard": "gear up", "outcome": "safety_hold"})
     r = scenario.Runner(bridge, voice=None, log=lambda _: None).run_step(step)
     assert not r["ok"] and r["heard_ok"] is False and len(bridge.heard) == 1
+    # Every sound played went through wake_lead (quiet before it).
+    assert [Path(p).name for p in played] == ["gen.wav", "007.wav", "gen.wav", "gen.wav"]
+
+
+def test_a_wake_sound_gets_quiet_before_it_and_the_recording_is_kept(tmp_path):
+    from simtest import voice
+
+    src = tmp_path / "rec" / "001.wav"  # a pilot's recording
+    src.parent.mkdir()
+    with wave.open(str(src), "wb") as w:
+        w.setnchannels(1), w.setsampwidth(2), w.setframerate(16000)
+        w.writeframes(struct.pack("<h", 1000) * 1600)  # 0.1 s of sound
+    before = src.read_bytes()
+    out = voice.wake_lead(src, cache_dir=tmp_path / "voice")
+    assert src.read_bytes() == before and out.parent == tmp_path / "voice"
+    with wave.open(str(out)) as w:
+        quiet = w.readframes(16 * voice.WAKE_LEAD_MS)
+        rest = w.readframes(w.getnframes())
+    assert quiet == b"\x00" * (32 * voice.WAKE_LEAD_MS) and len(rest) == 3200
+    assert voice.wake_lead(src, cache_dir=tmp_path / "voice") == out  # cached
+
+
+def test_the_quiet_covers_the_wake_words_background_window():
+    from vimaan_nlu import wake_word
+
+    from simtest import voice
+
+    assert voice.WAKE_LEAD_MS >= wake_word.FLOOR_SEC * 1000
 
 
 def test_a_pause_is_a_second_of_quiet_in_generated_speech(monkeypatch, tmp_path):
