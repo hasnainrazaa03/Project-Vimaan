@@ -85,3 +85,25 @@ def test_command_and_question_models_are_never_mixed_up(tmp_path, monkeypatch):
     for name in ("q1", "q2", "q2-a"):
         os.rmdir(tmp_path / name)
     assert file_utils.get_latest_question_model_path() is None
+
+
+def test_the_trainer_defaults_to_the_newest_generator_v2_set(tmp_path):
+    # Until 2026-11-29 it was the old pipeline's merged set (05_final_merged),
+    # which no shipped model has been trained on since v11.
+    from utils import latest_training_set
+
+    v2 = tmp_path / "07_v2"
+    assert latest_training_set(str(tmp_path)) is None
+    v2.mkdir()
+    for name in (
+        "aviation_v2_v9.jsonl",
+        "aviation_v2_v20.jsonl",
+        "aviation_v2_v20.stats.json",
+        "questions_v6.jsonl",
+        "questions_v7.jsonl",
+    ):
+        (v2 / name).write_text("{}\n")
+    (tmp_path / "05_final_merged").mkdir()
+    (tmp_path / "05_final_merged" / "aviation_cmds_final_training_set_v99.jsonl").write_text("{}\n")
+    assert latest_training_set(str(tmp_path)) == str(v2 / "aviation_v2_v20.jsonl")
+    assert latest_training_set(str(tmp_path), questions=True) == str(v2 / "questions_v7.jsonl")

@@ -13,7 +13,7 @@ from torch.optim.lr_scheduler import LambdaLR
 from torch.utils.data import DataLoader, Dataset
 from tqdm import tqdm
 from transformers import AutoTokenizer
-from utils import dev_score, find_latest_version_path, get_model_versions_dir
+from utils import dev_score, get_model_versions_dir, latest_training_set
 from utils.convergence import Convergence
 from utils.device import resolve_device
 from utils.eval_metrics import per_intent_accuracy, per_slot_f1
@@ -633,8 +633,9 @@ if __name__ == "__main__":
         "--dataset",
         type=str,
         default=None,
-        help="Path to a .jsonl training set. Defaults to the "
-        "latest under ML/datasets/05_final_merged/.",
+        help="Path to a .jsonl training set. Defaults to the newest generator-v2 "
+        "set: ML/datasets/07_v2/aviation_v2_vN.jsonl, or questions_vN.jsonl "
+        "with --select questions.",
     )
     parser.add_argument("--epochs", type=int, default=10)
     parser.add_argument("--lr", type=float, default=5e-5)
@@ -732,8 +733,7 @@ if __name__ == "__main__":
     args = parser.parse_args()
 
     script_dir = os.path.dirname(__file__)
-    DATA_DIR = os.path.join(script_dir, "datasets", "05_final_merged")
-    BASE_FILENAME = os.path.join(DATA_DIR, "aviation_cmds_final_training_set.jsonl")
+    DATASETS_DIR = os.path.join(script_dir, "datasets")
 
     if args.dataset:
         chosen = args.dataset
@@ -741,11 +741,15 @@ if __name__ == "__main__":
             print(f"Error: dataset not found: {chosen}")
             raise SystemExit(2)
     else:
-        print(f"Searching for the latest training dataset in '{DATA_DIR}'...")
-        chosen = find_latest_version_path(BASE_FILENAME)
-        if not (chosen and os.path.exists(chosen)):
-            print(f"Error: Dataset not found in '{DATA_DIR}'.")
-            print("Please ensure your merged dataset exists and the path is correct.")
+        questions = args.select == "questions"
+        chosen = latest_training_set(DATASETS_DIR, questions=questions)
+        if chosen is None:
+            kind = "questions_vN.jsonl" if questions else "aviation_v2_vN.jsonl"
+            print(f"Error: no {kind} in {os.path.join(DATASETS_DIR, '07_v2')}.")
+            print(
+                "Generate one with: python ML/data/generate_v2.py"
+                + (" --questions" if questions else "")
+            )
             raise SystemExit(2)
 
     print(f"Found dataset: {os.path.basename(chosen)}")
