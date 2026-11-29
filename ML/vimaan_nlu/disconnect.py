@@ -196,19 +196,25 @@ def diagnose(
 # alone, as an S-TEC 55 does, until X-Plane restarts: its elevator servo stays
 # at 0 and the jet zooms (5,000 to 8,000 ft/min, the speed falling) or
 # porpoises, until the autopilot lets go near the stall. Reloading the jet
-# doesn't clear it. X-Plane shows it as st55_trim = 1 while altitude hold is
-# on. It is X-Plane's, not Vimaan's; the pilot is told once per altitude hold.
+# doesn't clear it. It is X-Plane's, not Vimaan's; the pilot is told once per
+# altitude hold.
+#
+# The sign is the elevator servo (sim/joystick/servo_pitch_ratio) at exactly
+# 0.0 with altitude hold on: 93 of 93 samples (5 a second) in the broken state,
+# 0 of about 100 on a healthy 737. X-Plane's st55_trim is no sign: it was 1 in
+# only 28 of those 93, and for 7 s on a healthy 737 pulling out of an air
+# start's dive, the autopilot trimming hard (two false warnings, 2026-11-28).
 AIRLINER_AP = 1  # sim/aircraft/autopilot/preconfigured_ap_type
 ALT_HOLD = 6  # sim/cockpit2/autopilot/altitude_mode
-TRIM_ONLY_SEC = 2.0  # seen this long: not a passing reading
+TRIM_ONLY_SEC = 3.0  # seen this long: not a moment as the servo starts
 TRIM_ONLY_WARNING = (
     "Caution: autopilot pitch isn't working. Watch your altitude, and restart X-Plane."
 )
 
 
 class TrimOnlyWatch:
-    """When to warn: once per altitude hold, once trim alone has lasted
-    ``hold_sec`` on an airliner autopilot."""
+    """When to warn: once per altitude hold, once an airliner autopilot's
+    elevator servo has stayed at exactly 0 for ``hold_sec``."""
 
     def __init__(self, hold_sec: float = TRIM_ONLY_SEC) -> None:
         self.hold_sec = hold_sec
@@ -220,7 +226,7 @@ class TrimOnlyWatch:
         now: float,
         *,
         ap_type: int | None,
-        trim_only: int | None,
+        servo_pitch: float | None,
         servos_on: int | None,
         vertical_mode: int | None,
     ) -> bool:
@@ -228,7 +234,7 @@ class TrimOnlyWatch:
         if servos_on != 1 or vertical_mode != ALT_HOLD:
             self._since, self._warned = None, False  # the next altitude hold may warn
             return False
-        if ap_type != AIRLINER_AP or trim_only != 1:
+        if ap_type != AIRLINER_AP or servo_pitch is None or servo_pitch != 0.0:
             self._since = None
             return False
         if self._since is None:

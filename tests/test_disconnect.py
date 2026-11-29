@@ -96,25 +96,29 @@ def test_overspeed_comes_after_a_command_and_before_the_stick():
 
 
 # ---- X-Plane's airliner autopilot on trim alone (after the SF50, 2026-11-28) ----
-def _hold(w, now, ap_type=d.AIRLINER_AP, trim_only=1, servos_on=1, vertical_mode=d.ALT_HOLD):
+def _hold(w, now, ap_type=d.AIRLINER_AP, servo_pitch=0.0, servos_on=1, vertical_mode=d.ALT_HOLD):
     return w.update(
-        now, ap_type=ap_type, trim_only=trim_only, servos_on=servos_on, vertical_mode=vertical_mode
+        now,
+        ap_type=ap_type,
+        servo_pitch=servo_pitch,
+        servos_on=servos_on,
+        vertical_mode=vertical_mode,
     )
 
 
 def test_trim_alone_is_warned_once_it_lasts():
-    w = d.TrimOnlyWatch(hold_sec=2.0)
-    assert not _hold(w, 0.0) and not _hold(w, 1.9)  # not yet: maybe a passing reading
-    assert _hold(w, 2.0)  # now
-    assert not _hold(w, 3.0) and not _hold(w, 60.0)  # once per altitude hold
+    w = d.TrimOnlyWatch(hold_sec=3.0)
+    assert not _hold(w, 0.0) and not _hold(w, 2.9)  # not yet: maybe the servo starting
+    assert _hold(w, 3.0)  # now
+    assert not _hold(w, 4.0) and not _hold(w, 60.0)  # once per altitude hold
 
 
-def test_a_passing_reading_starts_the_wait_again():
-    w = d.TrimOnlyWatch(hold_sec=2.0)
+def test_the_servo_moving_starts_the_wait_again():
+    w = d.TrimOnlyWatch(hold_sec=3.0)
     assert not _hold(w, 0.0)
-    assert not _hold(w, 1.0, trim_only=0)  # gone for a moment
+    assert not _hold(w, 1.0, servo_pitch=-0.0001)  # it moved: working
     assert not _hold(w, 2.5)  # the wait starts again at 2.5
-    assert _hold(w, 4.5)
+    assert _hold(w, 5.5)
 
 
 def test_a_new_altitude_hold_is_warned_again():
@@ -126,18 +130,27 @@ def test_a_new_altitude_hold_is_warned_again():
     assert _hold(w, 4.0)
 
 
+def test_a_healthy_737_trimming_hard_is_not_warned():
+    # Pulling out of an air start's dive, X-Plane's st55_trim read 1 for 7 s
+    # while the servo worked (-0.07 to -0.01): two false warnings from #124.
+    w = d.TrimOnlyWatch()
+    for i, servo in enumerate((-0.068, -0.070, -0.057, -0.045, -0.032, -0.0157, -0.0095)):
+        assert not _hold(w, float(i), servo_pitch=servo)
+
+
 @pytest.mark.parametrize(
-    "ap_type, trim_only, servos_on, vertical_mode",
+    "ap_type, servo_pitch, servos_on, vertical_mode",
     [
-        (2, 1, 1, 6),  # a GFC 700 (the SF50, the C172) or an S-TEC may trim: their own way
-        (9, 1, 1, 6),  # the King Air's
-        (d.AIRLINER_AP, 0, 1, 6),  # the 737 holding altitude on its elevator, as it should
-        (d.AIRLINER_AP, 1, 0, 6),  # autopilot off
-        (d.AIRLINER_AP, 1, 1, 4),  # not altitude hold
+        (2, 0.0, 1, 6),  # a GFC 700 (the SF50, the C172) or an S-TEC may trim: their own way
+        (9, 0.0, 1, 6),  # the King Air's
+        (d.AIRLINER_AP, -0.04, 1, 6),  # the 737 holding altitude on its elevator, as it should
+        (d.AIRLINER_AP, None, 1, 6),  # the servo not read
+        (d.AIRLINER_AP, 0.0, 0, 6),  # autopilot off
+        (d.AIRLINER_AP, 0.0, 1, 4),  # not altitude hold
         (None, None, None, None),  # nothing read (no aircraft yet)
     ],
 )
-def test_nothing_to_warn(ap_type, trim_only, servos_on, vertical_mode):
+def test_nothing_to_warn(ap_type, servo_pitch, servos_on, vertical_mode):
     w = d.TrimOnlyWatch(hold_sec=0.0)
-    assert not _hold(w, 0.0, ap_type, trim_only, servos_on, vertical_mode)
-    assert not _hold(w, 10.0, ap_type, trim_only, servos_on, vertical_mode)
+    assert not _hold(w, 0.0, ap_type, servo_pitch, servos_on, vertical_mode)
+    assert not _hold(w, 10.0, ap_type, servo_pitch, servos_on, vertical_mode)

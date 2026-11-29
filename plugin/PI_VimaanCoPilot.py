@@ -310,7 +310,8 @@ DREF_NULLZONE = "sim/joystick/joystick_pitch_nullzone"  # one serves all axes
 DREF_AP_POWER = "sim/cockpit2/autopilot/autopilot_has_power"
 DREF_AP_FAIL = "sim/cockpit2/autopilot/otto_fail_warn"
 DREF_AP_DISCONNECT_WARNING = "sim/cockpit2/autopilot/autopilot_disconnect"
-# X-Plane's airliner autopilot on trim alone (vimaan_nlu.disconnect.TrimOnlyWatch).
+# X-Plane's airliner autopilot on trim alone (vimaan_nlu.disconnect.TrimOnlyWatch:
+# the elevator servo is the sign; st55_trim is logged with the warning).
 DREF_AP_TYPE = "sim/aircraft/autopilot/preconfigured_ap_type"
 DREF_TRIM_ONLY = "sim/cockpit2/autopilot/st55_trim"
 DREF_MACH = "sim/flightmodel/misc/machno"
@@ -2300,7 +2301,7 @@ class PythonInterface:
         if self._trim_only.update(
             now,
             ap_type=self._read_int(DREF_AP_TYPE),
-            trim_only=self._read_int(DREF_TRIM_ONLY),
+            servo_pitch=self._read_float(SERVO_OUTPUT["pitch"]),
             servos_on=state["servos_on"],
             vertical_mode=state["vertical_mode"],
         ):
@@ -2329,6 +2330,7 @@ class PythonInterface:
             logging.WARNING,
             icao=self._aircraft[0] if self._aircraft else None,
             servo={a: _round(self._read_float(n), 3) for a, n in SERVO_OUTPUT.items()},
+            st55_trim=self._read_int(DREF_TRIM_ONLY),  # X-Plane's own flag, for the record
             said=TRIM_ONLY_WARNING,
             **floats,
         )
