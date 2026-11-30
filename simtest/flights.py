@@ -55,7 +55,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Any
 
-from .scenario import SimCheck, Step, above, below, equals, levelled_at, phase_is
+from .scenario import PHASE, SimCheck, Step, above, below, equals, levelled_at, phase_is
 from .tier1 import DONE_OR_SET, HSI, SETUPS, _air_start_settles
 
 # A heading: the A330 and the GFC-700 aircraft turn the knob over frames
@@ -88,7 +88,15 @@ SPEEDBRAKE = "sim/cockpit2/controls/speedbrake_ratio"  # armed: below 0
 FLAPS = "sim/cockpit2/controls/flap_handle_request_ratio"
 GLIDESLOPE = "sim/cockpit2/autopilot/glideslope_status"
 FEET = 0.3048
-ROLLOUT_BRAKE = 0.4  # the parking brake lever, partly on: brakes after touchdown
+ROLLOUT_BRAKE = 0.4  # the parking brake partly on after touchdown, and RunwayHold's base
+# A plugin's braking, added to the pilot's. Not the toe brakes themselves
+# (cockpit2/controls/left_brake_ratio): X-Plane sets those from the pedals
+# every frame, and written ten times a second they read 0 nearly always (the
+# SR22 rolled 90 s without stopping, 2026-11-29). The added braking holds on
+# seven of the nine; on the C172 and SR22 it read 0 nine times in ten, and on
+# the SF50 always, so the parking brake still does the stopping.
+LEFT_BRAKE = "sim/flightmodel/controls/l_brake_add"
+RIGHT_BRAKE = "sim/flightmodel/controls/r_brake_add"
 CRUISE_FT = 4000  # where the takeoff levels off
 GO_AROUND_AT_FT = 500  # above the ground
 GO_AROUND_TO_FT = 3000
@@ -429,6 +437,11 @@ class RunwayHold:
     period_sec = 0.1
     gain = 0.1  # rudder per degree off the heading
     metres_as_degrees = 0.5  # a metre off the centreline counts as this much heading
+    # On the rollout the rudder alone lost the heading below about 50 kt, at
+    # full deflection: the King Air swung 19° and the SR22 (a castering
+    # nosewheel, steered by the brakes) 15° (2026-11-29). So the brakes steer
+    # too, as a pilot's toes do: more brake on the side to turn towards.
+    brake_gain = 0.04  # brake ratio per degree off the heading
 
     def __init__(self) -> None:
         from . import xplane
@@ -439,15 +452,22 @@ class RunwayHold:
         self.worst_m: float | None = None  # farthest off the centreline, on the ground
         self.worst_deg: float | None = None  # farthest off the heading, on the ground
         self.heading = RUNWAY_TRUE_DEG
+        self.brake: float | None = None  # the brakes' share, steering with them
         self._origin: tuple[float, float] | None = None
         self._ids: dict[str, int] = {}
         self._airborne_since: float | None = None
         self._stop = threading.Event()
         self._thread: threading.Thread | None = None
 
-    def start(self, centreline: bool = True) -> None:
+    def start(self, centreline: bool = True, brake: float | None = None) -> None:
         self.stop()
-        self._ids = {n: self.lookup(n) for n in (PSI, LAT, LON, ON_GROUND, RUDDER)}
+        self.brake = brake
+        names = (PSI, LAT, LON, ON_GROUND, RUDDER, LEFT_BRAKE, RIGHT_BRAKE)
+        self._ids = {n: self.lookup(n) for n in names}
+        # The added brakes stay as written: a runner stopped mid-rollout
+        # (killed, no stop()) would leave them on for the next takeoff.
+        self.write(self._ids[LEFT_BRAKE], 0.0)
+        self.write(self._ids[RIGHT_BRAKE], 0.0)
         self.worst_m = self.worst_deg = None
         self._airborne_since = None
         if centreline:
@@ -473,6 +493,9 @@ class RunwayHold:
     def _centre(self) -> None:
         try:
             self.write(self._ids[RUDDER], 0.0)
+            # The brakes off (stopped, the parking brake holds it).
+            self.write(self._ids[LEFT_BRAKE], 0.0)
+            self.write(self._ids[RIGHT_BRAKE], 0.0)
         except Exception:  # noqa: BLE001 - X-Plane gone: nothing to centre
             pass
 
@@ -518,6 +541,11 @@ class RunwayHold:
             max(-1.0, min(1.0, -self.gain * (off_deg + self.metres_as_degrees * off_m))), 3
         )
         self.write(self._ids[RUDDER], rudder)
+        if self.brake and on_ground:
+            # Right of the heading: more left brake, less right.
+            diff = self.brake_gain * off_deg
+            self.write(self._ids[LEFT_BRAKE], round(max(0.0, min(1.0, self.brake + diff)), 3))
+            self.write(self._ids[RIGHT_BRAKE], round(max(0.0, min(1.0, self.brake - diff)), 3))
         return rudder
 
 
@@ -559,6 +587,19 @@ def _level(within_sec: float, fpm: float = 300) -> SimCheck:
         lambda v: v is not None and abs(float(v)) <= fpm,
         within_sec=within_sec,
         expected=f"|V/S| ≤ {fpm:.0f} fpm",
+    )
+
+
+def _steady_approach(sec: float = 10.0, within_sec: float = 90.0) -> SimCheck:
+    """The approach phase and descending, for ``sec`` without a break."""
+    return SimCheck(
+        "steady approach",
+        (PHASE, VS),
+        lambda v: v is not None and v[0] == "approach" and v[1] is not None and v[1] < 0,
+        value=lambda r: (r.get(PHASE), None if r.get(VS) is None else round(float(r[VS]))),
+        within_sec=within_sec,
+        steady_sec=sec,
+        expected=f"phase approach and descending for {sec:.0f} s",
     )
 
 
@@ -902,6 +943,12 @@ def _established(aircraft: str, hands: Hands) -> list[Step]:
             "gear up",
             "Confirm gear up, on approach",
             equals("gear still down", GEAR, 1, tol=0.01, within_sec=2),
+            # Once the approach is steady: after full flaps and the slowdown to
+            # 100 kt the SF50 porpoised for a minute (V/S +2,765 to -1,553), its
+            # phase a climb at the peaks, where gear up is allowed (a
+            # go-around); twice "gear up" fell on a peak (2026-11-29).
+            only_if=_steady_approach(),
+            note="not run: the approach was not steady",
         )
     from vimaan_nlu.safety import FLAPS_UP_MIN_MARGIN_KT  # ML/ is on the path by now
 
@@ -956,6 +1003,14 @@ def landing(aircraft: str, hands: Hands) -> list[Step]:
         ]
     else:  # on the throttle hold the Baron floated 30 s at 2-4 ft (2026-11-19)
         out += [
+            # The last 100 ft: the throttle stays where it is, as a pilot stops
+            # chasing the speed there. The King Air's autopilot left approach
+            # mode at 60 ft for a pitch hold, the hold added power as the speed
+            # fell, and it climbed back to 206 ft (2026-11-27).
+            Step(
+                "power held (pilot)",
+                pilot=_do("the throttle left where it is", lambda br: hands.speed.stop()),
+            ),
             Step("50 ft", sim=(_agl_below(50, within_sec=30),)),
             Step("thrust idle (pilot)", pilot=_do("idle", lambda br: _idle(hands, br))),
         ]
@@ -984,8 +1039,11 @@ def _idle(hands: Hands, bridge: Any) -> None:
 
 def _idle_and_brake(hands: Hands, bridge: Any) -> None:
     _idle(hands, bridge)
+    # The parking brake partly on stops it (on every aircraft); the runway's
+    # heading is held with the rudder and, where X-Plane keeps them, the
+    # brakes left and right on top (fully on once stopped).
     bridge.write(PARK, ROLLOUT_BRAKE)
-    hands.steer.start(centreline=False)  # the runway's heading to the stop
+    hands.steer.start(centreline=False, brake=ROLLOUT_BRAKE)
 
 
 def go_around(aircraft: str, hands: Hands) -> list[Step]:

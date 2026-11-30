@@ -67,7 +67,8 @@ XPLANE_TRIM_ONLY = (
 
 @dataclass(frozen=True)
 class SimCheck:
-    """``value(readings)`` must satisfy ``ok(value)`` (within ``within_sec``)."""
+    """``value(readings)`` must satisfy ``ok(value)`` (within ``within_sec``),
+    for ``steady_sec`` without a break if that is set."""
 
     what: str
     datarefs: tuple[str, ...]
@@ -75,6 +76,7 @@ class SimCheck:
     value: Callable[[dict[str, Any]], Any] = lambda r: next(iter(r.values()))
     within_sec: float = 0.0
     expected: str = ""
+    steady_sec: float = 0.0
 
 
 def equals(
@@ -561,12 +563,21 @@ class Runner:
 
     def _check(self, check: SimCheck) -> dict[str, Any]:
         deadline = time.monotonic() + check.within_sec
+        ok_since: float | None = None
         while True:
             readings = self._read(check.datarefs)
             actual = check.value(readings)
+            now = time.monotonic()
             ok = bool(check.ok(actual))
-            if ok or time.monotonic() >= deadline:
-                return {"what": check.what, "expected": check.expected, "actual": actual, "ok": ok}
+            ok_since = (ok_since if ok_since is not None else now) if ok else None
+            steady = ok_since is not None and now - ok_since >= check.steady_sec
+            if steady or now >= deadline:
+                return {
+                    "what": check.what,
+                    "expected": check.expected,
+                    "actual": actual,
+                    "ok": steady,
+                }
             time.sleep(self.poll_sec)
 
     def _spoken_since(self, since: datetime, wait_sec: float) -> list[str]:

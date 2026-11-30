@@ -442,10 +442,16 @@ fly in the air). Every step checks the phase Vimaan's tracker shows.
   gear and flaps up, autopilot off). Autopilot on, altitude hold, heading
   103, the 10R ILS (110.50, course 103), approach mode; on the glideslope,
   gear down, landing flaps and the final speed. In the approach phase
-  "gear up" is held ("Confirm gear up, on approach", cancelled), and on the
-  jets, once below their clean stall speed + 8 kt, "flaps up" ("Confirm
-  flaps up, slow", cancelled). Thrust idle at 50 ft (jets: autothrottle off
-  first; the pistons' throttle hold stops). On the ground: thrust idle, brakes, autopilot off.
+  "gear up" is held ("Confirm gear up, on approach", cancelled; said once
+  the approach is steady, 10 s in the approach phase and descending: the SF50
+  porpoises for a minute after full flaps, its phase a climb at the peaks,
+  where gear up is a go-around and allowed), and on the jets, once below their clean stall speed + 8 kt,
+  "flaps up" ("Confirm flaps up, slow", cancelled). Thrust idle at 50 ft
+  (jets: autothrottle off first). The aircraft without an autothrottle stop
+  their throttle hold at 100 ft and leave the throttle where it is: holding
+  the speed there, the King Air added power once its autopilot left the
+  approach for a pitch hold at 60 ft, and climbed back to 206 ft. On the
+  ground: thrust idle, the parking brake partly on, autopilot off.
   Phases: approach, landing (the last 100 ft), rollout, taxi, parked.
 - **Go-around:** the same approach to 500 ft, then full thrust and a
   1,500 fpm climb to 3,000 ft, gear up, flaps one step up (the pistons then
@@ -480,8 +486,14 @@ What flying them added to the runner:
   slipstream). The runner now holds the centreline with the rudder from
   takeoff thrust to a second after liftoff, and the runway heading on the
   rollout, straight through X-Plane's web API about ten times a second
-  (Vimaan's bridge is too slow). Checks: the takeoff roll within 15 m of the
-  centreline (worst 9.6 m, the C172), the rollout within 10° of the heading.
+  (Vimaan's bridge is too slow). On the rollout it steers with the brakes
+  too, more on the side to turn towards (X-Plane's added braking, as the
+  toe brakes follow the pedals every frame): at full rudder below about
+  50 kt the King Air swung 19° and the SR22 (a castering nosewheel) 15°.
+  X-Plane keeps the added braking on seven of the nine; on the C172, SR22
+  and SF50 it is reset, and the rudder steers alone there.
+  Checks: the takeoff roll within 15 m of the centreline (worst 9.6 m, the
+  C172), the rollout within 10° of the heading.
 - **Climb rates each aircraft can hold:** C172 500 fpm, SR22 700, SF50 1,000,
   the rest 1,500 (at 1,500 the C172 stalled off its autopilot at 650 ft).
   The level-off waits scale with the rate.
