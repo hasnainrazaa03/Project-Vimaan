@@ -27,7 +27,7 @@ Last updated 2026-11-21.
 | T4 | Tier 4: questions (read-only) → **v26 + question model q2** | ✅ closed 2026-11-19: runner in the sim on four aircraft (q1 143/144, the miss a moving EGT; q2 148/148 with the phase question); the owner's real-voice check passed (46 of 50 right first time, none acted on) | #64–#70, #76 |
 | F | Flight context: phase of flight and envelope margins, every second; safety rules and callouts read it | ✅ closed 2026-11-19: tracker and margins flown on four aircraft (takeoff, landing, go-around, restart); the three phase rules held in the sim, the callouts quiet but for one real flap-speed call; "what phase of flight" answered (q2) | #71–#76, #84 |
 | C | Conversational copilot: free speech answered and acted on through the same handlers, safety rules and read-backs | ⬜ the last phase: a local model only, no cost per use (owner, 2026-11-21) | |
-| L | Later: relative commands (L.1 → **v27**), more aircraft (L.2), two commands in one breath (L.3), checklists (L.4 → **v28**), wake word (L.5), add-on aircraft profiles | 🟡 L.1 ✅ closed 2026-11-21 (v27; the owner's recorded voice 77/77 in the sim). L.2 ✅ five more default aircraft (C172, SR22, Citation X, MD-82, SF50) flown with every scenario, engine starts profiled; the Zibo 737 parked by the owner. L.3.1 ✅ two commands refused ("One command at a time"); L.3.2 (doing both) deferred by the owner 2026-11-27. L.4 ✅ closed 2026-11-26 (v28; the owner's voice 90/90). L.5 ✅ closed 2026-11-26 ("hey copilot", the owner's voice 144/145). Readiness sweep 2026-11-27/29: every scenario on nine aircraft; X-Plane's trim-only altitude hold found and warned about; "what's" added to the grammars; v28 and q2 published as GitHub Releases | #85–#91, #94–#127 |
+| L | Later: relative commands (L.1 → **v27**), more aircraft (L.2), two commands in one breath (L.3), checklists (L.4 → **v28**), wake word (L.5), add-on aircraft profiles | 🟡 L.1 ✅ closed 2026-11-21 (v27; the owner's recorded voice 77/77 in the sim). L.2 ✅ five more default aircraft (C172, SR22, Citation X, MD-82, SF50) flown with every scenario, engine starts profiled; the Zibo 737 parked by the owner. L.3.1 ✅ two commands refused ("One command at a time"); L.3.2 (doing both) deferred by the owner 2026-11-27. L.4 ✅ closed 2026-11-26 (v28; the owner's voice 90/90). L.5 ✅ closed 2026-11-26 ("hey copilot", the owner's voice 144/145). Readiness sweep 2026-11-27/29: every scenario on nine aircraft; X-Plane's trim-only altitude hold found and warned about; "what's" added to the grammars; v28 and q2 published as GitHub Releases. Its open items ✅ closed 2026-11-30: a speech detector for the wake word, mic loss, "an one", the landing test, X-Plane's speech measured, the owner's voice in a loud cabin, "to" and two digits asked (see "Readiness sweep and open items"); left: the owner's unplug test and one full sweep before going public | #85–#91, #94–#136 |
 
 Measured so far (in-sim, Vosk): speech end → action **p50 330 ms**;
 recognition 2–3 ms; model ~11 ms; 0 frame stalls. Real-voice benchmark
@@ -1855,6 +1855,109 @@ designs come later in this document.
   - [x] L.5.3 In the sim, and the owner's voice saying it (2026-11-26): the
     owner's voice 144 of 145 on all nine aircraft with the fix installed, talk
     without the wake word never woke it.
+- [x] **Readiness sweep and its open items** (2026-11-27 to 2026-11-30):
+  every scenario on the nine aircraft, then the owner's list of what it left
+  open, closed one by one. Results: "Readiness sweep and open items", below.
+  Left: the owner's unplug test, and one full sweep before going public.
+
+### Readiness sweep and open items
+
+The sweep (2026-11-27/28) ran every scenario on the nine aircraft. Its
+findings: X-Plane's trim-only altitude hold (#123–#125; see
+[AIRCRAFT_PROFILES.md](AIRCRAFT_PROFILES.md)), "what's" missing from the
+grammars (#126), and the wake word losing commands with a laptop's built-in
+microphone (#127, then the speech detector #129–#130; see "L.5 Wake word").
+On 2026-11-29 the owner asked for the rest to be closed one by one:
+
+- **The trainer's default data set** (#131): without `--dataset` it took the
+  old pipeline's merged set, unused since v11. It now takes the newest
+  generator-v2 set.
+- **"an one" for N1** (#132): "what's the n one" was heard "what's the an
+  one", since "an" is in the question grammar for "give me an update". The
+  text now reads "an one" / "an two" as "n one" / "n two". Generated voices,
+  five decodes each: N1 and N2 questions right 23 → 88 of 210, the other
+  questions 887 → 887 of 1,050.
+- **A microphone that goes away** (#133): on macOS an unplugged microphone's
+  stream just goes quiet, and Vimaan heard nothing without saying so. An open
+  stream with no sound for 1 s is now taken as lost: "Microphone lost.", the
+  devices scanned again, the default input tried every 2 s, then
+  "Microphone: MacBook Pro Microphone." The owner's check, unplugging a real
+  microphone, is still to do.
+- **The landing test** (#134), three test-tool fixes:
+  - **King Air:** its throttle hold climbed it back to 206 ft at the 50 ft
+    check, so the planes without an autothrottle now leave the throttle where
+    it is for the last 100 ft.
+  - **Rollout:** the King Air swung 19° and the SR22 15° at full rudder.
+    The rollout now steers with the brakes, left and right, as well as the
+    rudder. It uses the plugin braking added to the pilot's (`l_brake_add`,
+    `r_brake_add`): X-Plane resets the toe-brake ratios every frame. The
+    added braking is reset on the C172, SR22 and SF50 too, so the parking
+    brake at 0.4 still does the stopping.
+  - **SF50:** it porpoised after full flaps, its phase reading a climb at the
+    peaks. "Gear up on approach" is now said only after 10 s descending in
+    the approach phase (`SimCheck.steady_sec`).
+  - **Results in a fresh session:** A330 33/33, SR22 26/26, C172 25/25, SF50
+    landing 29/29 and takeoff 30/30, 737 32/32, and the A330 again after the
+    SF50 33/33.
+- **The A330 not levelling off** (two runs in the sweep): not reproduced in
+  fresh sessions, before or after an SF50 flight; it levelled within 40 s,
+  where the check allows 60. Both failures came in sessions where the 737 was
+  zooming too, so they're taken as the same X-Plane state. The A330 is on
+  X-Plane's autopilot type 12, which the trim-only check doesn't cover.
+- **The full sweep again:** not rerun, since it takes about 7 hours. Each
+  change was checked on its own instead, and the 737 restart in a fresh
+  session passed 37/37. It runs once before the repository goes public: the
+  eight other aircraft first, the SF50's runs last.
+- **How X-Plane speaks** (#135): measured with the built-in microphone's
+  loudness (no audio kept), with the 737 paused.
+
+  | Sent | Sound |
+  | --- | --- |
+  | one status reply | 7.5 s |
+  | a long reply, then a short one 1 s later | until 4.9 s |
+  | two long replies 1 s apart | until 10.6 s, where a queue would run to about 17 s |
+
+  **X-Plane stops what it is saying when given something new.** Vimaan had
+  added each reply's time to the last, so after a run of replies the wake
+  word stayed muted for the total (2 min 15 s once, after tier 4). Now only
+  the latest reply counts.
+
+  Numbers now count as the words said ("8210" is five words): the status
+  reply above had been estimated at 6.4 s. In the sim: six status replies in
+  a row, then the wake scenario passed 17/17. Its first wake was taken 25 s
+  before the old sum would have let it through.
+- **The owner's voice in a loud cabin** (2026-11-30), on the built-in
+  microphone, with the 737 at about 4,700 ft through the laptop's speakers.
+  The cabin read 680–950 at the microphone and the owner's voice 1,900–2,700.
+
+  | Said | Result |
+  | --- | --- |
+  | 9 lines with "hey copilot" | the wake word caught all 9 |
+  | 1 line without it | nothing done |
+  | right first time | 7 of 9 |
+  | "heading one eight zero" | heard "heading one heat zero", refused ("Say the heading as three digits"), right when said again |
+  | "heading two seven zero" | **heard "heading to seven zero", and 070 was set** |
+- **"To" and two digits** (#136): the "to or two?" question was asked only
+  when "two" was heard. Measured first, in every set kept:
+
+  | Set | Heading commands | Heard as "to" and two digits |
+  | --- | --- | --- |
+  | Flight logs | 548 | 2 |
+  | Test voices | 194 | 0 |
+  | The owner's recordings | 25 | 0 |
+  | Training examples | 4,000 | 0 |
+  | Real controllers (ATCOSIM) | 717 | 1 |
+
+  The owner chose the existing question, for headings, courses and flight
+  levels: "Heading zero seven zero or two seven zero? Say all three digits."
+  Run over every transcript kept, it asks for three that it didn't ask for
+  before (the two in the flight logs and the ATCOSIM one), and changes
+  nothing else. A flight level heard that way was already refused by the
+  lost-digit check, which runs first. In the sim, by text and by generated
+  voice, it asked, set nothing, and "two seven zero" then set 270.
+
+Known and minor: the probe, a developer tool, says its last step and "Probe
+complete" back to back, so X-Plane cuts the first off.
 
 ### L.5 Wake word
 

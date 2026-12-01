@@ -186,7 +186,7 @@ What Vimaan says when it doesn't act:
 | Two commands in one breath | "One command at a time" |
 | A question it can't answer | "I can't answer that" |
 | The start of a number missing ("altitude thousand") | "Say the whole number" |
-| "To" or "two" changes the value | e.g. "Altitude 1000 or 21000 feet? Say it again without the word to." |
+| "To" or "two" changes the value | e.g. "Altitude 1000 or 21000 feet? Say it again without the word to."; a heading, course or flight level heard as "to" and two digits: "Heading zero seven zero or two seven zero? Say all three digits." |
 | A value out of range | refused, never clamped: e.g. "Altitude out of range", "Invalid heading value" |
 | A safety rule holds it | the warning, then "Say override, or repeat to confirm." |
 | The aircraft can't do it | e.g. "This aircraft has fixed gear" |

@@ -149,7 +149,7 @@ The complete, generated list of commands and questions, with example phrasings, 
 - **Questions** (question key): altitude, speed, heading, vertical speed, fuel and fuel time, radios, transponder, autopilot modes, switches, engine readings, next waypoint, phase of flight, time.
 - **Checklists:** before takeoff, after takeoff, approach, before landing, after landing, shutdown.
 
-Two commands in one breath ("gear down and flaps full") are refused: *"One command at a time."* Values outside their range (heading 400, a COM frequency of 140) are refused, never clamped.
+Two commands in one breath ("gear down and flaps full") are refused: *"One command at a time."* Values outside their range (heading 400, a COM frequency of 140) are refused, never clamped. "To" and "two" sound the same, so when they would give two different values Vimaan asks which, and sets nothing until you say: *"Heading zero seven zero or two seven zero? Say all three digits."*
 
 ### Safety interlocks
 
@@ -282,6 +282,8 @@ Watch a run live: `python ML/training_monitor.py` (http://localhost:8788), or th
 **Question model q2** (question gate against q1): new phrasings intent 0.9990 (14,050 rows); gold 20/20 questions right and 96/96 commands and fragments not answered; 6,381 of 6,386 non-questions declined; p95 7.2 ms.
 
 **In the sim** (`simtest`, November 2026): tier 1 and 2, relative commands, both checklist scenarios, takeoff and go-around pass on all nine aircraft, and tier 3 on eight (the ninth lost one step to the generated test voice). Questions (tier 4): 35/35, 35/36, 38/39 and 39/40 on the Baron, King Air, 737 and A330. The jets' landing and restart failures were X-Plane's trim-only altitude hold (see [Autopilot warnings](#autopilot-warnings)), not Vimaan.
+
+**The owner's voice in a loud cabin** (2026-11-30): the 737 through a laptop's speakers, with the laptop's built-in microphone. The wake word caught all 9 "hey copilot"s and 7 of the 9 commands were right first time. One was refused and right when said again; one wrong heading ("two" heard as "to") is now asked about instead.
 
 > These are synthetic held-out sets plus one speaker's real voice. Other voices and accents are measured with generated speech only so far; see [docs/DATA_SOURCES.md](docs/DATA_SOURCES.md) and [docs/PHASE_PLAN.md](docs/PHASE_PLAN.md) ("Phase G").
 
