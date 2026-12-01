@@ -2115,7 +2115,9 @@ On 2026-11-29 the owner asked for the rest to be closed one by one:
   - **The A330's trim-only altitude hold:** the A330 go-around re-run, just
     after the SF50's runs, sank on altitude hold, and the A330 flew into the
     ground after the run. Vimaan's warning and the runner's check covered
-    only the 737's and MD-82's autopilot type. #145 adds the A330's (see
+    only the 737's and MD-82's autopilot type. #145 adds the A330's, and was
+    installed and checked in the sim: no warning on a healthy A330, one
+    after the SF50's wake run (see
     [AIRCRAFT_PROFILES.md](AIRCRAFT_PROFILES.md), "The A330 too").
 - **How X-Plane speaks** (#135): measured with the built-in microphone's
   loudness (no audio kept), with the 737 paused.

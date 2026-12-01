@@ -461,7 +461,12 @@ before, in order, it broke only after the SF50's.
   moved (+0.22 to −0.32) and was never exactly 0 in 128 readings on altitude
   hold. Three full flights (tier 1, landing, go-around) passed with the
   runner's check on and nothing flagged. #145 added type 12 to the warning
-  and to the runner's check.
+  and to the runner's check. Installed (main bd5f1e9) and checked in the sim:
+  in a fresh session the A330 on altitude hold gave no warning, twice. One of
+  those was a slow air start's dive pull-out, with `st55_trim` at 1 in 11
+  readings and the servo working. After the SF50's wake run, the A330 got
+  exactly one warning 3.5 s into its altitude hold, sinking at 2,700 fpm with
+  the servo at 0. The 737 also got exactly one, climbing at up to 4,000 fpm.
 - **Vimaan warns the pilot** (`vimaan_nlu/disconnect.py`, `TrimOnlyWatch`):
   an airliner or A330 autopilot on altitude hold with the servo at exactly 0
   for 3 s gets "Caution: autopilot pitch isn't working. Watch your altitude, and
