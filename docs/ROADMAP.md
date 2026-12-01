@@ -33,10 +33,11 @@ version: what is left, and what became of the old R-01 to R-20 list.
 - **Unplugging a microphone** mid-flight (#133): built, installed and tested
   without hardware. The owner's check with a real plug-in microphone is
   still to do.
-- **One full sweep** (every scenario on the nine aircraft, about 7 hours)
-  before the repository goes public: the eight other aircraft first, the
-  SF50's runs last. See
-  [Readiness sweep and open items](PHASE_PLAN.md#readiness-sweep-and-open-items).
+
+The full sweep ran on 2026-12-01: 103 of 108 runs passed, and none of the
+five failures was a fault in Vimaan. It found the A330 going trim-only after
+the SF50, as the 737 does, and #145 added the A330 to the warning. See
+[Readiness sweep and open items](PHASE_PLAN.md#readiness-sweep-and-open-items).
 
 ## The old list
 

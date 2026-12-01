@@ -377,10 +377,14 @@ def _autopilot(ap_type, servo_pitch):
     }
 
 
-def test_trim_alone_on_an_airliner_autopilot_marks_the_failures_after_it(tmp_path, fake_voice):
+@pytest.mark.parametrize("ap_type", [scenario.AIRLINER_AP, scenario.A330_AP])
+def test_trim_alone_on_an_airliner_autopilot_marks_the_failures_after_it(
+    tmp_path, fake_voice, ap_type
+):
     # Read after each step: working after the first; at exactly 0 after the
-    # second, and again a second later.
-    readings = {"sim/a": 0, **_autopilot(scenario.AIRLINER_AP, [-0.05, 0.0, 0.0])}
+    # second, and again a second later. The 737's and MD-82's type, and the
+    # A330's (the same after the SF50, 2026-12-01).
+    readings = {"sim/a": 0, **_autopilot(ap_type, [-0.05, 0.0, 0.0])}
     b = FakeBridge(tmp_path / "e.jsonl", readings)
     logged = []
     runner = Runner(b, log=logged.append)
@@ -407,6 +411,7 @@ def test_trim_alone_on_an_airliner_autopilot_marks_the_failures_after_it(tmp_pat
     [
         (scenario.AIRLINER_AP, [0.0, -0.02]),  # 0 for a moment (starting), then working
         (scenario.AIRLINER_AP, -0.04),  # a healthy 737, X-Plane's st55_trim on or not
+        (scenario.A330_AP, [0.007, -0.003]),  # a healthy A330 crossing 0, never at it
         (2, 0.0),  # an S-TEC or GFC 700 aircraft may hold altitude on trim: its own way
     ],
 )
@@ -445,4 +450,5 @@ def test_when_the_sf50_autopilot_flew_in_the_session(tmp_path):
 
 def test_the_sf50_flies_last_and_the_airliner_autopilots_are_in_the_fleet():
     assert tier1.FLEET[-1] == tier1.NEW[-1] == "sf50"
-    assert set(tier1.AIRLINER_AP) < set(tier1.FLEET)
+    assert set(tier1.TRIM_ONLY_FLEET) < set(tier1.FLEET)
+    assert "a330" in tier1.TRIM_ONLY_FLEET  # type 12: the same after the SF50

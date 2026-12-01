@@ -28,7 +28,7 @@ A snapshot of what Project Vimaan does today (November 2026). How to set it up a
 - **"To" or "two":** when they would give two different values, Vimaan asks which ("Heading zero seven zero or two seven zero? Say all three digits.") and sets nothing until you say.
 - **Safety rules** hold commands that are dangerous right now (gear up on the ground, flaps above their speed, engine shutdown in flight, an emergency squawk) until you confirm.
 - **Flight context:** a phase-of-flight tracker and envelope margins every second; opt-in **callouts** (speed, overspeed, flap speed, gear not down).
-- **Autopilot warnings:** disconnects called out with their likely cause; a warning when X-Plane's airliner autopilot is holding altitude on trim alone.
+- **Autopilot warnings:** disconnects called out with their likely cause; a warning when X-Plane's airliner or A330 autopilot is holding altitude on trim alone.
 
 ## Aircraft
 

@@ -27,7 +27,7 @@ Last updated 2026-11-21.
 | T4 | Tier 4: questions (read-only) → **v26 + question model q2** | ✅ closed 2026-11-19: runner in the sim on four aircraft (q1 143/144, the miss a moving EGT; q2 148/148 with the phase question); the owner's real-voice check passed (46 of 50 right first time, none acted on) | #64–#70, #76 |
 | F | Flight context: phase of flight and envelope margins, every second; safety rules and callouts read it | ✅ closed 2026-11-19: tracker and margins flown on four aircraft (takeoff, landing, go-around, restart); the three phase rules held in the sim, the callouts quiet but for one real flap-speed call; "what phase of flight" answered (q2) | #71–#76, #84 |
 | C | Conversational copilot: free speech answered and acted on through the same handlers, safety rules and read-backs | ⬜ the last phase: a local model only, no cost per use (owner, 2026-11-21) | |
-| L | Later: relative commands (L.1 → **v27**), more aircraft (L.2), two commands in one breath (L.3), checklists (L.4 → **v28**), wake word (L.5), add-on aircraft profiles | 🟡 L.1 ✅ closed 2026-11-21 (v27; the owner's recorded voice 77/77 in the sim). L.2 ✅ five more default aircraft (C172, SR22, Citation X, MD-82, SF50) flown with every scenario, engine starts profiled; the Zibo 737 parked by the owner. L.3.1 ✅ two commands refused ("One command at a time"); L.3.2 (doing both) deferred by the owner 2026-11-27. L.4 ✅ closed 2026-11-26 (v28; the owner's voice 90/90). L.5 ✅ closed 2026-11-26 ("hey copilot", the owner's voice 144/145). Readiness sweep 2026-11-27/29: every scenario on nine aircraft; X-Plane's trim-only altitude hold found and warned about; "what's" added to the grammars; v28 and q2 published as GitHub Releases. Its open items ✅ closed 2026-11-30: a speech detector for the wake word, mic loss, "an one", the landing test, X-Plane's speech measured, the owner's voice in a loud cabin, "to" and two digits asked (see "Readiness sweep and open items"); left: the owner's unplug test and one full sweep before going public | #85–#91, #94–#136 |
+| L | Later: relative commands (L.1 → **v27**), more aircraft (L.2), two commands in one breath (L.3), checklists (L.4 → **v28**), wake word (L.5), add-on aircraft profiles | 🟡 L.1 ✅ closed 2026-11-21 (v27; the owner's recorded voice 77/77 in the sim). L.2 ✅ five more default aircraft (C172, SR22, Citation X, MD-82, SF50) flown with every scenario, engine starts profiled; the Zibo 737 parked by the owner. L.3.1 ✅ two commands refused ("One command at a time"); L.3.2 (doing both) deferred by the owner 2026-11-27. L.4 ✅ closed 2026-11-26 (v28; the owner's voice 90/90). L.5 ✅ closed 2026-11-26 ("hey copilot", the owner's voice 144/145). Readiness sweep 2026-11-27/29: every scenario on nine aircraft; X-Plane's trim-only altitude hold found and warned about; "what's" added to the grammars; v28 and q2 published as GitHub Releases. Its open items ✅ closed 2026-11-30: a speech detector for the wake word, mic loss, "an one", the landing test, X-Plane's speech measured, the owner's voice in a loud cabin, "to" and two digits asked (see "Readiness sweep and open items"); the full sweep 2026-12-01: 103 of 108 runs, none of the failures Vimaan's, the A330 added to the trim-only warning (#145); left: the owner's unplug test | #85–#91, #94–#136, #145 |
 
 Measured so far (in-sim, Vosk): speech end → action **p50 330 ms**;
 recognition 2–3 ms; model ~11 ms; 0 frame stalls. Real-voice benchmark
@@ -2045,7 +2045,7 @@ designs come later in this document.
 - [x] **Readiness sweep and its open items** (2026-11-27 to 2026-11-30):
   every scenario on the nine aircraft, then the owner's list of what it left
   open, closed one by one. Results: "Readiness sweep and open items", below.
-  Left: the owner's unplug test, and one full sweep before going public.
+  The full sweep ran 2026-12-01 (below). Left: the owner's unplug test.
 
 ### Readiness sweep and open items
 
@@ -2087,14 +2087,36 @@ On 2026-11-29 the owner asked for the rest to be closed one by one:
     landing 29/29 and takeoff 30/30, 737 32/32, and the A330 again after the
     SF50 33/33.
 - **The A330 not levelling off** (two runs in the sweep): not reproduced in
-  fresh sessions, before or after an SF50 flight; it levelled within 40 s,
-  where the check allows 60. Both failures came in sessions where the 737 was
-  zooming too, so they're taken as the same X-Plane state. The A330 is on
-  X-Plane's autopilot type 12, which the trim-only check doesn't cover.
-- **The full sweep again:** not rerun, since it takes about 7 hours. Each
-  change was checked on its own instead, and the 737 restart in a fresh
-  session passed 37/37. It runs once before the repository goes public: the
-  eight other aircraft first, the SF50's runs last.
+  fresh sessions then, before or after an SF50 flight; it levelled within
+  40 s, where the check allows 60. Both failures came in sessions where the
+  737 was zooming too, so they were taken as the same X-Plane state. The full
+  sweep of 2026-12-01 reproduced it after the SF50's runs: the A330's
+  autopilot (type 12) goes trim-only as the 737's does, and #145 covers it.
+- **The full sweep again:** ran 2026-12-01 (below).
+- **The full sweep** (2026-12-01, installed main 063598b: v28, q2, the
+  speech detector): every scenario on the nine aircraft, the eight others
+  first and the SF50's runs last, in one X-Plane session of about 6 hours.
+  **103 of 108 runs passed.** The plugin logged 2,323 commands with no
+  errors, and 7 of 1.43 million overlay draws took over 1 ms. None of the
+  five failures was a fault in Vimaan:
+  - **Landing, Baron and King Air:** the runner's own rudder and brakes let
+    the rollout swing (15.5° and 112.6°; calm weather). Both passed when
+    re-run (29/29).
+  - **Go-around, A330:** the glideslope stayed armed and wasn't captured in
+    the wait. It passed in a fresh session (34/34, and again in the #145
+    check).
+  - **Tier 3, A330:** the generated voice's "prop heat on" was heard "probe
+    heat on", so its pitot heat went from auto to on. This has happened on
+    every A330 run since 2026-11-14 ("No prop heat" is a jet check).
+  - **Wake, King Air:** "heading one eight zero" after a pause was heard
+    "heading one h zero", and Vimaan asked "Say the heading as three digits"
+    (the same twice more, re-run and in the SF50's wake run in the #145
+    check; first seen 2026-11-26).
+  - **The A330's trim-only altitude hold:** the A330 go-around re-run, just
+    after the SF50's runs, sank on altitude hold, and the A330 flew into the
+    ground after the run. Vimaan's warning and the runner's check covered
+    only the 737's and MD-82's autopilot type. #145 adds the A330's (see
+    [AIRCRAFT_PROFILES.md](AIRCRAFT_PROFILES.md), "The A330 too").
 - **How X-Plane speaks** (#135): measured with the built-in microphone's
   loudness (no audio kept), with the 737 paused.
 

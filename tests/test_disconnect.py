@@ -113,6 +113,24 @@ def test_trim_alone_is_warned_once_it_lasts():
     assert not _hold(w, 4.0) and not _hold(w, 60.0)  # once per altitude hold
 
 
+def test_the_a330_on_trim_alone_is_warned_too():
+    # After the SF50's runs (2026-12-01) the A330's servo read exactly 0.0 in
+    # 20 of 20 samples on altitude hold, sinking at up to 1,000 ft/min.
+    w = d.TrimOnlyWatch(hold_sec=3.0)
+    assert not _hold(w, 0.0, ap_type=d.A330_AP) and not _hold(w, 2.0, ap_type=d.A330_AP)
+    assert _hold(w, 3.0, ap_type=d.A330_AP)
+    assert not _hold(w, 4.0, ap_type=d.A330_AP)  # once per altitude hold
+
+
+def test_a_healthy_a330_is_not_warned():
+    # A fresh session's A330 levelling off on altitude hold, once a second
+    # (2026-12-01): the servo crossed 0 without ever reading exactly 0.
+    w = d.TrimOnlyWatch()
+    servos = (0.092, 0.094, 0.084, 0.066, 0.043, 0.018, 0.007, -0.003, -0.006, -0.032, -0.061)
+    for i, servo in enumerate(servos):
+        assert not _hold(w, float(i), ap_type=d.A330_AP, servo_pitch=servo)
+
+
 def test_the_servo_moving_starts_the_wait_again():
     w = d.TrimOnlyWatch(hold_sec=3.0)
     assert not _hold(w, 0.0)
@@ -143,6 +161,9 @@ def test_a_healthy_737_trimming_hard_is_not_warned():
     [
         (2, 0.0, 1, 6),  # a GFC 700 (the SF50, the C172) or an S-TEC may trim: their own way
         (9, 0.0, 1, 6),  # the King Air's
+        (0, 0.0, 1, 6),  # the Citation X's (unaffected)
+        (d.A330_AP, -0.061, 1, 6),  # the A330 holding altitude on its elevator
+        (d.A330_AP, 0.5, 0, 6),  # the A330's servo parked at 0.5, the servos off
         (d.AIRLINER_AP, -0.04, 1, 6),  # the 737 holding altitude on its elevator, as it should
         (d.AIRLINER_AP, None, 1, 6),  # the servo not read
         (d.AIRLINER_AP, 0.0, 0, 6),  # autopilot off
