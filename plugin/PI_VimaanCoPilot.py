@@ -2135,7 +2135,9 @@ class PythonInterface:
         extra = {"origin": origin} if origin else {}
         self.tel.event("speak", logging.DEBUG, cmd=self._current_cmd, text=text, **extra)
         now = time.perf_counter()
-        self._speaking_until = max(self._speaking_until, now) + checklists.speaking_sec(text)
+        # X-Plane stops what it is saying when given something new: it never
+        # queues (measured 2026-11-30). So this is all that is being said.
+        self._speaking_until = now + checklists.speaking_sec(text)
         if self._wake_on and self._wake_available and self.worker is not None:
             # Its own voice from the speakers isn't the pilot's (phase L.5).
             self.worker.send({"op": "wake_mute", "sec": round(self._speaking_until - now, 2)})
