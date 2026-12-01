@@ -1260,8 +1260,53 @@ committed; not a gate).
       no training): +150 right on the controllers it was measured from,
       nothing on the set-aside ones. The swaps belong to particular speakers,
       so the rule isn't recommended.
-- [ ] **G.3 Recipe:** fewer epochs and calibrated confidence, compared on
-  dev and on the real-voice measuring sets; gate only the final candidate.
+- [x] **G.2d A flight level never flown, a turn with no heading** (approved
+  2026-11-30), measured the same way after G.2c. Of the 49 wrong actions
+  left on the set-aside controllers, 30 were a flight level ending in a
+  misheard digit ("two six zero" heard "two six seven": FL 267) and 8 a
+  heading whose number was lost, read as the heading mode ("turn left
+  heading zero two zero" heard "turn left heading").
+  - A flight level that isn't a multiple of five: "Say the whole number".
+    None is flown or cleared. It refuses 2 clips heard right, where a
+    controller in the simulation said FL 272.
+  - "turn left heading", "turn right heading" or "fly heading" with no
+    number and no mode word ("mode", "select", "on" …): "Say the heading",
+    instead of pressing the heading mode.
+
+  | | after G.2c | after G.2d |
+  | --- | --- | --- |
+  | ATCOSIM, the 5 set aside (right / refused / wrong) | 451 / 724 / 49 | 451 / 762 / **11** |
+  | ATCOSIM, all 10 controllers | 789 / 1,698 / 68 (2.7%) | 787 / 1,736 / **29 (1.1%)** |
+  | Kokoro voices | 2,104 / 242 / 66 | the same |
+  | Lone words acted on | 11 | 11 |
+  | Gate: old data, owner's 118, held-out 57, gold | 24,340 / 872 / 2; 89 / 29 / 0; 48 / 9 / 0; 127 of 127 | the same |
+
+  ATCOSIM's base is 2,552 clips (not 2,555), because the three FL 272 and
+  FL 233 transcripts are refused even as said. Neither the training data
+  nor the gate's sets has such a value or such a turn.
+- [x] **G.3 Recipe and calibrated confidence:** closed 2026-11-30 after
+  measuring; nothing changed, and the floor stays at 0.55. On every command
+  v28 acts on in the set-aside halves, no score tells a right action from a
+  wrong one (AUROC, where 0.5 is chance and 1.0 always ranks right above
+  wrong):
+
+  | Set-aside half | Intent confidence | Top two apart | Weakest slot word |
+  | --- | --- | --- | --- |
+  | Controllers (451 right, 49 wrong) | 0.53 | 0.53 | 0.54 |
+  | Kokoro voices (615 right, 22 wrong) | 0.62 | 0.62 | 0.60 |
+
+  - Stopping half the controllers' wrong actions by confidence would refuse
+    264 of the 451 right ones.
+  - Calibration (temperature, for one) keeps the order, so it can't change
+    any of this.
+  - Most wrong actions are commands that read right with a wrong number, so
+    no score from the text can see them; the refusals above (G.2c, G.2d)
+    do.
+  - On the other five controllers intent confidence did separate (0.97),
+    but over 19 wrong actions and not on new speakers.
+  - The "fewer epochs" half was done in #58: runs stop at their best
+    epoch, 1 to 5.
+  - Script: `~/Vimaan_Logs/measuring/g3/separation.py`.
 - [ ] **G.4 More voices:** the owner's new flights (one session held out as a
   fresh test, the 118 clips never trained on), and other people reading the
   checklist.

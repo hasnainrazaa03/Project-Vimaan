@@ -333,6 +333,47 @@ def test_a_heading_said_as_two_digits_lost_one(intent, text, lost):
     assert heading_digit_lost(intent, text) is lost
 
 
+# Phase G.2d: a flight level never flown, and a heading whose number was lost
+@pytest.mark.parametrize(
+    ("value", "odd"),
+    [
+        ("267", True),
+        ("357", True),
+        ("233", True),
+        ("270", False),
+        ("350", False),
+        ("55", False),
+        ("80", False),
+    ],
+)
+def test_a_flight_level_not_a_multiple_of_five_was_misheard(value, odd):
+    from vimaan_nlu.validators import flight_level_not_flown
+
+    assert flight_level_not_flown("set_flight_level", {"flight_level": value}) is odd
+    assert not flight_level_not_flown("set_autopilot_altitude", {"flight_level": value})
+
+
+@pytest.mark.parametrize(
+    ("text", "lost"),
+    [
+        ("turn left heading", True),  # "turn left heading zero two zero"
+        ("turn right heading", True),
+        ("fly heading", True),
+        ("and fly heading", True),
+        ("heading mode", False),
+        ("heading select", False),
+        ("turn heading mode on", False),
+        ("heading on", False),
+        ("fly heading mode", False),
+    ],
+)
+def test_a_turn_or_fly_heading_with_no_number_is_no_mode(text, lost):
+    from vimaan_nlu.validators import heading_number_lost
+
+    assert heading_number_lost("set_autopilot_mode", {"mode": "heading"}, text) is lost
+    assert not heading_number_lost("set_autopilot_mode", {"mode": "nav"}, text)
+
+
 # The gate's mirror of the handlers that ask which way (model_gate.decide)
 @pytest.mark.parametrize(
     ("intent", "action", "asks"),

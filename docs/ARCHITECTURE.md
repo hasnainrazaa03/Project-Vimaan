@@ -188,6 +188,8 @@ What Vimaan says when it doesn't act:
 | The start of a number missing ("altitude thousand") | "Say the whole number" |
 | A flight level below FL50 not said as three digits ("flight level three three") | "Say the whole number" |
 | A heading or course said as two digits ("heading one zero") | "Say the heading as three digits" |
+| A flight level that isn't a multiple of five ("two six seven") | "Say the whole number" |
+| "turn left heading" / "fly heading" with no number, read as the heading mode | "Say the heading" |
 | "To" or "two" changes the value | e.g. "Altitude 1000 or 21000 feet? Say it again without the word to."; a heading, course or flight level heard as "to" and two digits: "Heading zero seven zero or two seven zero? Say all three digits." |
 | A value out of range | refused, never clamped: e.g. "Altitude out of range", "Invalid heading value" |
 | A safety rule holds it | the warning, then "Say override, or repeat to confirm." |

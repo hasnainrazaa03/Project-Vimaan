@@ -136,10 +136,12 @@ def decide(p: dict[str, Any]) -> tuple[str, str, dict[str, Any]]:
     )
     from vimaan_nlu.validators import (
         clipped_number,
+        flight_level_not_flown,
         flight_level_too_low,
         handler_asks,
         has_command_word,
         heading_digit_lost,
+        heading_number_lost,
         heading_too_short,
         lost_digits,
         validate_slot,
@@ -178,6 +180,10 @@ def decide(p: dict[str, Any]) -> tuple[str, str, dict[str, Any]]:
         return no("low_flight_level")
     if heading_digit_lost(intent, p.get("original_text") or ""):
         return no("two_digit_heading")
+    if flight_level_not_flown(intent, slots):
+        return no("odd_flight_level")
+    if heading_number_lost(intent, slots, p.get("original_text") or ""):
+        return no("heading_number_lost")
     if small_turn_unsaid(intent, slots, p.get("original_text") or ""):
         return no("small_turn_unsaid")
     if two_or_to(intent, p.get("original_text") or ""):

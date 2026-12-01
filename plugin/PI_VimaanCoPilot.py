@@ -138,9 +138,11 @@ from vimaan_nlu.telemetry import FrameStats, Telemetry  # noqa: E402
 from vimaan_nlu.validators import (  # noqa: E402
     bare_command,
     clipped_number,
+    flight_level_not_flown,
     flight_level_too_low,
     has_command_word,
     heading_digit_lost,
+    heading_number_lost,
     heading_too_short,
     lost_digits,
     validate_slot,
@@ -1686,6 +1688,23 @@ class PythonInterface:
                 )
                 noun = "course" if intent_pred == "set_course" else "heading"
                 self._say(f"Say the {noun} as three digits")
+                return
+            # Phase G.2d: "two six zero" heard "two six seven" (FL 267);
+            # "turn left heading zero two zero" heard "turn left heading".
+            if flight_level_not_flown(intent_pred, slots):
+                outcome = "rejected"
+                self.tel.event(
+                    "implausible",
+                    cmd=cmd,
+                    reason="odd_flight_level",
+                    value=slots.get("flight_level"),
+                )
+                self._say("Say the whole number")
+                return
+            if heading_number_lost(intent_pred, slots, text):
+                outcome = "rejected"
+                self.tel.event("implausible", cmd=cmd, reason="heading_number_lost")
+                self._say("Say the heading")
                 return
             # "forward" heard as "four right": a small turn needs "turn",
             # "come" or "degrees" (the owner's choice, 2026-11-21).

@@ -1627,6 +1627,15 @@ def test_a_heading_that_lost_a_digit_asks_again(sim):
         ),
         ("flight level forty", "set_flight_level", {"flight_level": "40"}, "Say the whole number"),
         ("course one eight", "set_course", {"degrees": "18"}, "Say the course as three digits"),
+        # Phase G.2d
+        (
+            "climb flight level two six seven",
+            "set_flight_level",
+            {"flight_level": "267"},
+            "Say the whole number",
+        ),
+        ("turn left heading", "set_autopilot_mode", {"mode": "heading"}, "Say the heading"),
+        ("fly heading", "set_autopilot_mode", {"mode": "heading"}, "Say the heading"),
     ],
 )
 def test_a_level_or_course_that_lost_a_digit_asks_again(sim, heard, intent, slots, reply):
