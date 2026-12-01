@@ -21,9 +21,10 @@ version: what is left, and what became of the old R-01 to R-20 list.
   [Later (L)](PHASE_PLAN.md#later-l).
 - **Windows and Linux:** untested. Vimaan has only been run on macOS (Apple
   Silicon); see the README's [platform notes](../README.md#platform-notes).
-- **Generalization, the open steps** (Phase G): measured recognizer noise in
-  the training data (G.2), a training recipe with calibrated confidence (G.3),
-  and other people's voices (G.4). See
+- **Generalization, the open step** (Phase G): other people recording the
+  checklist phrases, kept as a test set and never trained on (G.4). It needs
+  volunteers. G.2 (measured on other voices, with refusals built from it)
+  and G.3 (confidence can't separate right from wrong) are done. See
   [Phase G](PHASE_PLAN.md#phase-g-generalization-beyond-one-voice) and
   [DATA_SOURCES.md](DATA_SOURCES.md).
 

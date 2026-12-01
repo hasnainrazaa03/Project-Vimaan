@@ -159,6 +159,29 @@ def test_gate_counts_a_flight_level_below_fifty_as_not_acted_on():
     assert model_gate.decision(p)[0] == "act"  # FL 80, said as Europe says it
 
 
+def test_gate_counts_an_odd_flight_level_and_a_bare_turn_as_not_acted_on():
+    # Phase G.2d: "two six zero" heard "two six seven"; "turn left heading
+    # zero two zero" heard "turn left heading".
+    p = {
+        "intent": "set_flight_level",
+        "slots": {"flight_level": "267"},
+        "confidence": 0.99,
+        "normalized_text": "climb flight level 267",
+        "original_text": "climb flight level two six seven",
+    }
+    assert model_gate.decision(p) == ("odd_flight_level", {})
+    p = {
+        "intent": "set_autopilot_mode",
+        "slots": {"mode": "heading"},
+        "confidence": 0.99,
+        "normalized_text": "turn left heading",
+        "original_text": "turn left heading",
+    }
+    assert model_gate.decision(p) == ("heading_number_lost", {})
+    p.update(normalized_text="heading mode", original_text="heading mode")
+    assert model_gate.decision(p)[0] == "act"
+
+
 def test_gate_counts_a_question_as_not_acted_on():
     # As the plugin: v26 read "is the autopilot off" as "autopilot off".
     p = {

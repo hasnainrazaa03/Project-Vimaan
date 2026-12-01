@@ -24,7 +24,7 @@ A snapshot of what Project Vimaan does today (November 2026). How to set it up a
 ## Keeping it safe
 
 - **Read-back:** after acting, Vimaan reads the sim back and says what actually happened.
-- **Validators** refuse values out of range (never clamped) and ask again for one that lost a digit (a heading said as two digits, a flight level below FL50); a **0.55 confidence floor** means an unsure reading is never acted on.
+- **Validators** refuse values out of range (never clamped) and ask again for one that lost a digit (a heading said as two digits, a flight level below FL50 or not a multiple of five, "turn left heading" with no number); a **0.55 confidence floor** means an unsure reading is never acted on.
 - **"To" or "two":** when they would give two different values, Vimaan asks which ("Heading zero seven zero or two seven zero? Say all three digits.") and sets nothing until you say.
 - **Safety rules** hold commands that are dangerous right now (gear up on the ground, flaps above their speed, engine shutdown in flight, an emergency squawk) until you confirm.
 - **Flight context:** a phase-of-flight tracker and envelope margins every second; opt-in **callouts** (speed, overspeed, flap speed, gear not down).

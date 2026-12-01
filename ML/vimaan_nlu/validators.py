@@ -15,6 +15,7 @@ Pure-Python (no torch), so it imports anywhere the package does.
 
 from __future__ import annotations
 
+import re
 from collections.abc import Mapping
 from typing import Any
 
@@ -242,6 +243,33 @@ def heading_digit_lost(intent: str, text: str) -> bool:
     said, start = _last_number(text)
     after_to = start > 0 and text.lower().split()[start - 1] == "to"
     return len(said) == 2 and all(w in _DIGIT_WORDS for w in said) and not after_to
+
+
+# Phase G.2d, measured the same way after G.2c: of the 49 wrong actions left
+# on the set-aside controllers, 30 were a flight level ending in a misheard
+# digit ("two six zero" heard "two six seven") and 8 a heading whose number
+# was lost, read as the heading mode ("turn left heading zero two zero" heard
+# "turn left heading").
+_TURN_OR_FLY = re.compile(r"\b(?:turn (?:left|right)|fly)\b")
+_MODE_WORDS = frozenset({"mode", "select", "hold", "on", "off", "engage", "arm", "disengage"})
+
+
+def flight_level_not_flown(intent: str, slots: Mapping[str, Any]) -> bool:
+    """A flight level that isn't a multiple of five ("two six seven"): none
+    is flown or cleared, so a digit was misheard. Ask again."""
+    value = str(slots.get("flight_level") or "").strip()
+    return intent == "set_flight_level" and value.isdigit() and int(value) % 5 != 0
+
+
+def heading_number_lost(intent: str, slots: Mapping[str, Any], text: str) -> bool:
+    """ "turn left heading" or "fly heading" read as the heading mode: the
+    heading's number was lost. Ask for the heading instead of pressing the
+    mode. "heading mode", "heading select", "turn heading mode on" are the
+    mode, said."""
+    if intent != "set_autopilot_mode" or slots.get("mode") != "heading":
+        return False
+    said = text.lower()
+    return bool(_TURN_OR_FLY.search(said)) and not set(said.split()) & _MODE_WORDS
 
 
 # Words that can come with a bare command noun: "the landing gear".
