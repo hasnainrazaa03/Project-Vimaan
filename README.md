@@ -149,7 +149,7 @@ The complete, generated list of commands and questions, with example phrasings, 
 - **Questions** (question key): altitude, speed, heading, vertical speed, fuel and fuel time, radios, transponder, autopilot modes, switches, engine readings, next waypoint, phase of flight, time.
 - **Checklists:** before takeoff, after takeoff, approach, before landing, after landing, shutdown.
 
-Two commands in one breath ("gear down and flaps full") are refused: *"One command at a time."* Values outside their range (heading 400, a COM frequency of 140) are refused, never clamped. "To" and "two" sound the same, so when they would give two different values Vimaan asks which, and sets nothing until you say: *"Heading zero seven zero or two seven zero? Say all three digits."*
+Two commands in one breath ("gear down and flaps full") are refused: *"One command at a time."* Values outside their range (heading 400, a COM frequency of 140) are refused, never clamped, and a value that seems to have lost a digit is asked for again (a heading said as two digits, a flight level below FL50). "To" and "two" sound the same, so when they would give two different values Vimaan asks which, and sets nothing until you say: *"Heading zero seven zero or two seven zero? Say all three digits."*
 
 ### Safety interlocks
 
