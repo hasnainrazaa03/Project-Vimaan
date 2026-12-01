@@ -217,6 +217,36 @@ def _last_number(text: str) -> tuple[list[str], int]:
     return words[start : end + 1], start
 
 
+# The values each handler takes; any other it asks about instead of acting
+# ("On or off?", "Gear up or down?"). The "state" slot is one for all of them
+# and takes on, off, up and down, so "autopilot up" is a valid slot that the
+# handler won't act on. The plugin's handlers check this themselves
+# (_toggle_binary, _toggle_autothrottle, _toggle_parking_brake,
+# _toggle_engine, _toggle_yaw_damper, _toggle_landing_gear, _set_flaps);
+# this is for the gate (model_gate.decide), and tests/test_plugin.py drives
+# each handler with a value it doesn't take to keep the two the same.
+HANDLER_STATES = {
+    "toggle_autopilot": ("on", "off"),
+    "toggle_flight_director": ("on", "off"),
+    "toggle_autothrottle": ("on", "off"),
+    "toggle_parking_brake": ("on", "off"),
+    "toggle_engine": ("on", "off"),
+    "toggle_yaw_damper": ("on", "off"),
+    "toggle_landing_gear": ("up", "down"),
+}
+
+
+def handler_asks(intent: str, slots: Mapping[str, Any]) -> bool:
+    """Whether the command's handler would ask which way instead of acting:
+    a state it doesn't take, or flaps with neither a position nor a setting
+    ("select flaps": "Flaps up or down?")."""
+    if intent in HANDLER_STATES:
+        return slots.get("state") not in HANDLER_STATES[intent]
+    if intent == "set_flaps":
+        return slots.get("position") not in ("up", "down", "full") and not slots.get("flap_setting")
+    return False
+
+
 def flight_level_too_low(intent: str, slots: Mapping[str, Any], text: str) -> bool:
     """A flight level below FL50, unless said as all three digits ("flight
     level zero four zero"): a digit was lost ("three three", "forty" for

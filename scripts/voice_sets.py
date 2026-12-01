@@ -425,37 +425,9 @@ def hear(name: str, rows: list[dict[str, Any]]) -> dict[str, str]:
     return heard
 
 
-# Values the plugin's handler asks about instead of acting on ("On or off?",
-# "Gear up or down?", "Flaps up or down?"): _toggle_binary (autopilot, flight
-# director), _toggle_autothrottle, _toggle_parking_brake, _toggle_engine,
-# _toggle_yaw_damper, _toggle_landing_gear and _set_flaps. model_gate.decide
-# doesn't model these, so the gate counts them as acted.
-_STATES = {
-    "toggle_autopilot": ("on", "off"),
-    "toggle_flight_director": ("on", "off"),
-    "toggle_autothrottle": ("on", "off"),
-    "toggle_parking_brake": ("on", "off"),
-    "toggle_engine": ("on", "off"),
-    "toggle_yaw_damper": ("on", "off"),
-    "toggle_landing_gear": ("up", "down"),
-}
-
-
-def handler_asks(intent: str, action: dict[str, Any]) -> bool:
-    if intent in _STATES:
-        return action.get("state") not in _STATES[intent]
-    if intent == "set_flaps":
-        return action.get("position") not in ("up", "down", "full") and not action.get(
-            "flap_setting"
-        )
-    return False
-
-
 def _verdict(run, decide, same_value, text: str, want_intent: str, want: dict[str, Any]):
     p = run(text)
     verdict, intent, action = decide(p)
-    if verdict == "act" and handler_asks(intent, action):
-        verdict = "handler_asks"
     if verdict != "act":
         return "refused", verdict, p.get("confidence")
     ok = intent == want_intent and all(same_value(k, action.get(k), v) for k, v in want.items())
@@ -558,7 +530,7 @@ def measure_words(rows, heard, run, decide) -> dict[str, Any]:
         per_word[r["said"]][text] += 1
         if text:
             verdict, intent, action = decide(run(text))
-            if verdict == "act" and not handler_asks(intent, action):
+            if verdict == "act":
                 acted.append({"said": r["said"], "heard": text, "what": f"{intent} {action}"})
     words = {}
     for w, c in sorted(per_word.items()):
