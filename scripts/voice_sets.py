@@ -27,6 +27,7 @@ Three sets:
     python -I scripts/voice_sets.py tts-phrases           # then scripts/voice_tts.py
     python -I scripts/voice_sets.py tts-rooms             # clean + room versions, 16 kHz
     python -I scripts/voice_sets.py measure v28 [atcosim,words,tts]
+    python -I scripts/voice_sets.py swaps                 # G.2b: ML/data/measured_swaps.json
 
 Everything is written under ~/Vimaan_Logs/measuring/voices (never committed):
 ``sets/<set>/manifest.jsonl`` and the audio, ``sets/<set>/heard_<grammar>.jsonl``
@@ -97,7 +98,22 @@ KOKORO_VOICES = (
 MEASURE_VOICES = frozenset(
     {"af_nova", "af_sky", "am_echo", "am_michael", "am_puck", "bf_emma", "bm_george", "bf_lily"}
 )
+# ATCOSIM's controllers split the same way (G.2b): every other one in name
+# order (gf1 gm1 gm2 sm1 sm2 sm3 sm4 zf1 zf2 zf3), fixed before G.2b's
+# results, not by how each scored.
+ATCOSIM_SPEAKERS = ("gf1", "gm1", "gm2", "sm1", "sm2", "sm3", "sm4", "zf1", "zf2", "zf3")
+ATCOSIM_MEASURE = frozenset(ATCOSIM_SPEAKERS[1::2])
 LEAD_SEC, TAIL_SEC = PAD_START, PAD_END  # quiet around a spoken clip
+
+
+def group_of(name: str, row: dict[str, Any]) -> str | None:
+    """ "measure" (set aside: never learned from) or "fit"; None for a set
+    that isn't split."""
+    if name == "tts":
+        return "measure" if row["speaker"] in MEASURE_VOICES else "fit"
+    if name == "atcosim":
+        return "measure" if row["speaker"] in ATCOSIM_MEASURE else "fit"
+    return None
 
 
 def write_wav(path: Path, pcm) -> None:
@@ -368,7 +384,6 @@ def tts_rooms(_args) -> int:
                     "said": ph["said"],
                     "speaker": s["voice"],
                     "cond": cond,
-                    "group": "measure" if s["voice"] in MEASURE_VOICES else "fit",
                     "intent": ph["intent"],
                     "slots": ph["slots"],
                     **({"snr_db": round(snr, 1)} if cond == "room" else {}),
@@ -477,7 +492,8 @@ def measure_commands(
         scored.append(
             {
                 **{k: r[k] for k in ("id", "said", "speaker") if k in r},
-                **{k: r[k] for k in ("cond", "group", "snr_db") if k in r},
+                **{k: r[k] for k in ("cond", "snr_db") if k in r},
+                "group": group_of(name, r),
                 "heard": heard[r["id"]],
                 "exact": heard[r["id"]] == r["said"],
                 "as_said": said[0],
@@ -503,6 +519,8 @@ def measure_commands(
     by = defaultdict(list)
     for s in said_ok:
         by[("speaker", s["speaker"])].append(s)
+        if s["group"]:
+            by[("group", s["group"])].append(s)
         if "cond" in s:
             by[("cond", s["cond"])].append(s)
             by[("group+cond", f"{s['group']}/{s['cond']}")].append(s)
@@ -583,6 +601,59 @@ def measure(args) -> int:
     return 0
 
 
+SWAPS = ROOT / "ML" / "data" / "measured_swaps.json"
+SWAP_MIN_COUNT = 3  # a swap seen fewer times than this is left out
+SWAP_MIN_WORD = 20  # and a word said fewer times than this
+
+
+def build_swaps(_args) -> int:
+    """G.2b: how the recogniser hears each word, from the halves that may be
+    learned from (the twenty Kokoro voices, clean and in the room, and five of
+    ATCOSIM's controllers), never the set-aside ones. Per word said: how often,
+    what it was heard as instead (same-length runs of the alignment), and how
+    often it was lost. Number words are counted too, but the data never
+    changes a value (``ML/data/add_measured_noise.py``)."""
+    from vimaan_nlu.stt_vocabulary import grammar_sha256
+
+    said_n: Counter[str] = Counter()
+    swaps: dict[str, Counter[str]] = defaultdict(Counter)
+    lost: Counter[str] = Counter()
+    clips = Counter()
+    for name in ("tts", "atcosim"):
+        rows = [json.loads(line) for line in open(SETS / name / "manifest.jsonl", encoding="utf-8")]
+        heard = hear(name, rows)
+        for r in rows:
+            if group_of(name, r) != "fit":
+                continue
+            clips[name] += 1
+            s, h = r["said"].split(), heard[r["id"]].split()
+            said_n.update(s)
+            for tag, i1, i2, j1, j2 in difflib.SequenceMatcher(
+                None, s, h, autojunk=False
+            ).get_opcodes():
+                if tag == "replace" and i2 - i1 == j2 - j1:
+                    for a, b in zip(s[i1:i2], h[j1:j2], strict=True):
+                        swaps[a][b] += 1
+                elif tag == "delete":
+                    lost.update(s[i1:i2])
+    words = {}
+    for w, n in sorted(said_n.items()):
+        to = {b: k for b, k in swaps[w].most_common() if k >= SWAP_MIN_COUNT}
+        gone = lost[w] if lost[w] >= SWAP_MIN_COUNT else 0
+        if n >= SWAP_MIN_WORD and (to or gone):
+            words[w] = {"n": n, "to": to, "lost": gone}
+    table = {
+        "about": "How Vosk with Vimaan's command grammar heard each word (Phase G.2b): "
+        "scripts/voice_sets.py swaps. Learned-from halves only.",
+        "clips": dict(clips),
+        "grammar_sha256": grammar_sha256(),
+        "words": words,
+    }
+    SWAPS.write_text(json.dumps(table, indent=1) + "\n", encoding="utf-8")
+    print(f"{len(words)} words with measured swaps from {dict(clips)} -> {SWAPS}")
+    return 0
+
+
 def summary(r: dict[str, Any]) -> None:
     if r["set"] == "words":
         print(f"words: {r['clips']} clips, Vimaan acted on {r['acted']}")
@@ -616,6 +687,7 @@ def main(argv: list[str] | None = None) -> int:
     t.add_argument("--per-intent", type=int, default=12)
     t.add_argument("--voices", type=int, default=3, help="voices per phrase")
     sub.add_parser("tts-rooms")
+    sub.add_parser("swaps")
     m = sub.add_parser("measure")
     m.add_argument("model")
     m.add_argument("sets", nargs="?", default="atcosim,words,tts")
@@ -625,6 +697,7 @@ def main(argv: list[str] | None = None) -> int:
         "words": build_words,
         "tts-phrases": tts_phrases,
         "tts-rooms": tts_rooms,
+        "swaps": build_swaps,
         "measure": measure,
     }[args.cmd](args)
 

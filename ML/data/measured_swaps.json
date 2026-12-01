@@ -1,0 +1,325 @@
+{
+ "about": "How Vosk with Vimaan's command grammar heard each word (Phase G.2b): scripts/voice_sets.py swaps. Learned-from halves only.",
+ "clips": {
+  "tts": 1758,
+  "atcosim": 1332
+ },
+ "grammar_sha256": "8f9a2a13f39668ae6280ee1a7339cc023d30ff967198fbbf570e1cbab00d0b36",
+ "words": {
+  "and": {
+   "n": 162,
+   "to": {
+    "in": 29
+   },
+   "lost": 28
+  },
+  "arm": {
+   "n": 22,
+   "to": {
+    "armed": 3
+   },
+   "lost": 0
+  },
+  "at": {
+   "n": 20,
+   "to": {},
+   "lost": 5
+  },
+  "auto": {
+   "n": 128,
+   "to": {},
+   "lost": 3
+  },
+  "away": {
+   "n": 82,
+   "to": {},
+   "lost": 5
+  },
+  "climb": {
+   "n": 567,
+   "to": {
+    "time": 6,
+    "flap": 5
+   },
+   "lost": 161
+  },
+  "com": {
+   "n": 112,
+   "to": {
+    "come": 13
+   },
+   "lost": 0
+  },
+  "confirm": {
+   "n": 96,
+   "to": {
+    "confirmed": 57
+   },
+   "lost": 0
+  },
+  "could": {
+   "n": 120,
+   "to": {
+    "good": 3
+   },
+   "lost": 7
+  },
+  "descend": {
+   "n": 270,
+   "to": {
+    "disarm": 39,
+    "set": 3
+   },
+   "lost": 55
+  },
+  "eight": {
+   "n": 151,
+   "to": {},
+   "lost": 16
+  },
+  "engine": {
+   "n": 48,
+   "to": {
+    "engines": 3
+   },
+   "lost": 0
+  },
+  "feet": {
+   "n": 90,
+   "to": {},
+   "lost": 4
+  },
+  "five": {
+   "n": 555,
+   "to": {},
+   "lost": 38
+  },
+  "flight": {
+   "n": 1109,
+   "to": {
+    "fly": 144,
+    "disarm": 5
+   },
+   "lost": 228
+  },
+  "fly": {
+   "n": 62,
+   "to": {},
+   "lost": 5
+  },
+  "for": {
+   "n": 96,
+   "to": {},
+   "lost": 6
+  },
+  "four": {
+   "n": 283,
+   "to": {
+    "full": 16
+   },
+   "lost": 41
+  },
+  "gear": {
+   "n": 52,
+   "to": {
+    "get": 3
+   },
+   "lost": 4
+  },
+  "go": {
+   "n": 174,
+   "to": {
+    "co": 6
+   },
+   "lost": 0
+  },
+  "heading": {
+   "n": 230,
+   "to": {},
+   "lost": 20
+  },
+  "if": {
+   "n": 80,
+   "to": {},
+   "lost": 5
+  },
+  "in": {
+   "n": 28,
+   "to": {},
+   "lost": 3
+  },
+  "left": {
+   "n": 75,
+   "to": {},
+   "lost": 3
+  },
+  "let's": {
+   "n": 20,
+   "to": {
+    "lights": 9,
+    "left": 4
+   },
+   "lost": 0
+  },
+  "level": {
+   "n": 1077,
+   "to": {
+    "lower": 166,
+    "number": 4,
+    "have": 4,
+    "fly": 4,
+    "another": 3
+   },
+   "lost": 259
+  },
+  "maintain": {
+   "n": 136,
+   "to": {},
+   "lost": 8
+  },
+  "minute": {
+   "n": 42,
+   "to": {},
+   "lost": 3
+  },
+  "nav": {
+   "n": 166,
+   "to": {
+    "now": 8
+   },
+   "lost": 0
+  },
+  "nine": {
+   "n": 368,
+   "to": {
+    "niner": 190
+   },
+   "lost": 59
+  },
+  "now": {
+   "n": 112,
+   "to": {},
+   "lost": 4
+  },
+  "off": {
+   "n": 222,
+   "to": {},
+   "lost": 8
+  },
+  "on": {
+   "n": 212,
+   "to": {
+    "a": 3
+   },
+   "lost": 17
+  },
+  "one": {
+   "n": 868,
+   "to": {
+    "want": 8,
+    "what": 4,
+    "on": 4
+   },
+   "lost": 47
+  },
+  "per": {
+   "n": 38,
+   "to": {},
+   "lost": 5
+  },
+  "please": {
+   "n": 280,
+   "to": {},
+   "lost": 8
+  },
+  "right": {
+   "n": 178,
+   "to": {
+    "rate": 8
+   },
+   "lost": 16
+  },
+  "set": {
+   "n": 164,
+   "to": {},
+   "lost": 5
+  },
+  "seven": {
+   "n": 425,
+   "to": {
+    "seventy": 9
+   },
+   "lost": 15
+  },
+  "six": {
+   "n": 135,
+   "to": {},
+   "lost": 11
+  },
+  "squawk": {
+   "n": 181,
+   "to": {
+    "swap": 3
+   },
+   "lost": 7
+  },
+  "the": {
+   "n": 380,
+   "to": {},
+   "lost": 64
+  },
+  "three": {
+   "n": 924,
+   "to": {
+    "t": 20,
+    "please": 8,
+    "v": 6,
+    "feet": 4,
+    "battery": 3
+   },
+   "lost": 264
+  },
+  "to": {
+   "n": 476,
+   "to": {
+    "two": 72
+   },
+   "lost": 115
+  },
+  "turn": {
+   "n": 255,
+   "to": {},
+   "lost": 29
+  },
+  "two": {
+   "n": 1160,
+   "to": {
+    "tune": 75,
+    "to": 23,
+    "t": 10,
+    "turn": 3
+   },
+   "lost": 130
+  },
+  "up": {
+   "n": 56,
+   "to": {},
+   "lost": 3
+  },
+  "you": {
+   "n": 212,
+   "to": {},
+   "lost": 9
+  },
+  "zero": {
+   "n": 1394,
+   "to": {
+    "the": 10,
+    "seven": 7,
+    "see": 4,
+    "all": 3
+   },
+   "lost": 317
+  }
+ }
+}
