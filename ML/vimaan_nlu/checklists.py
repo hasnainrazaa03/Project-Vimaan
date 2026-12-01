@@ -22,6 +22,7 @@ item's own command does, so a skipped item is one whose command would say
 
 from __future__ import annotations
 
+import re
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
 from types import MappingProxyType
@@ -55,6 +56,8 @@ READS = frozenset(
 
 # Pacing: Vimaan moves on once an item is said. X-Plane speaks about 150
 # words a minute; a little more is allowed so that no item is cut short.
+# The words are the ones said: a number is read out ("8210" is five). Measured
+# 2026-11-30: a status reply with two numbers took 7.5 s, 0.39 s a word said.
 WORD_SEC = 0.42
 GAP_SEC = 0.9
 # How long an offer waits for "confirm" or "cancel" once it is said: the
@@ -309,7 +312,39 @@ def title(name: str) -> str:
 
 def speaking_sec(text: str) -> float:
     """About how long X-Plane takes to say ``text``, with a pause after."""
-    return GAP_SEC + WORD_SEC * len(text.split())
+    return GAP_SEC + WORD_SEC * sum(spoken_words(word) for word in text.split())
+
+
+_NUMBER = re.compile(r"([+-]?)(\d+)(?:\.(\d+))?")
+
+
+def spoken_words(word: str) -> int:
+    """How many words a written word is said as: a number is read out
+    ("8210": eight thousand two hundred ten, 5; "29.92": twenty nine point
+    nine two, 5; "-500": minus five hundred, 3); a leading zero, digit by
+    digit ("070", 3). Anything else is one word."""
+    m = _NUMBER.fullmatch(word.strip(".,;:?!"))
+    if m is None:
+        return 1
+    sign, whole, frac = m.groups()
+    said = len(whole) if len(whole) > 1 and whole.startswith("0") else _integer_words(int(whole))
+    return bool(sign) + said + (1 + len(frac) if frac else 0)
+
+
+def _integer_words(n: int) -> int:
+    """Words in an integer said in English, by groups of three digits."""
+    if n == 0:
+        return 1
+    words = 0
+    for scale in (1_000_000_000, 1_000_000, 1_000, 1):
+        group, n = divmod(n, scale)
+        if group:
+            hundreds, rest = divmod(group, 100)
+            words += 2 * bool(hundreds) + (
+                0 if not rest else 1 if rest < 20 or rest % 10 == 0 else 2
+            )
+            words += scale > 1  # "thousand", "million", ...
+    return words
 
 
 def check(item: Item, state: str | None, words: str, engines_running: bool = False) -> Result:
