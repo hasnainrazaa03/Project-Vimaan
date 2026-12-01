@@ -10,6 +10,7 @@ A snapshot of what Project Vimaan does today (November 2026). How to set it up a
 - **Offline speech recognition** (Vosk), decoded while you speak against a grammar of cockpit words (a command grammar and a question grammar), so the reply comes a few hundred milliseconds after you stop.
 - Spoken numbers as pilots say them: "two seven zero", "one five thousand", "one two one decimal five", "flight level three five zero", "niner".
 - One command at a time: two in one breath are refused.
+- A microphone that goes away (unplugged) is noticed and said ("Microphone lost."), and Vimaan switches to the default input.
 
 ## What it does
 
@@ -24,6 +25,7 @@ A snapshot of what Project Vimaan does today (November 2026). How to set it up a
 
 - **Read-back:** after acting, Vimaan reads the sim back and says what actually happened.
 - **Validators** refuse values out of range (never clamped); a **0.55 confidence floor** means an unsure reading is never acted on.
+- **"To" or "two":** when they would give two different values, Vimaan asks which ("Heading zero seven zero or two seven zero? Say all three digits.") and sets nothing until you say.
 - **Safety rules** hold commands that are dangerous right now (gear up on the ground, flaps above their speed, engine shutdown in flight, an emergency squawk) until you confirm.
 - **Flight context:** a phase-of-flight tracker and envelope margins every second; opt-in **callouts** (speed, overspeed, flap speed, gear not down).
 - **Autopilot warnings:** disconnects called out with their likely cause; a warning when X-Plane's airliner autopilot is holding altitude on trim alone.
@@ -44,7 +46,7 @@ Profiled and flown in the sim with every test scenario: Beechcraft Baron 58, Kin
 - **Automated sim testing** (`python -m simtest`): scenarios from tier 1 to landing, go-around, engine restart and the wake word, on nine aircraft, with reports.
 - **Dashboard** (`python -m dashboard`): flights, session logs, training runs and evaluations.
 - **Log report** (`python scripts/vimaan_log_report.py`).
-- `pytest` suite (about 3,850 tests), `ruff`, `mypy`, CI on every PR.
+- `pytest` suite (about 3,900 tests), `ruff`, `mypy`, CI on every PR.
 
 ## Not yet
 

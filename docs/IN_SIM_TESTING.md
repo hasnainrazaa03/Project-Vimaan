@@ -252,6 +252,15 @@ python -m simtest place --lat 47.45 --lon -122.31 --alt-ft 6000 --hdg 180 --kt 1
 python -m simtest quit             # bridge off, then X-Plane quits
 ```
 
+Flying by hand after `fly`: the autopilot is off and the throttle at idle (the
+scenarios set both themselves). Set the throttle first (`write
+sim/cockpit2/engine/actuators/throttle_ratio_all 0.45`), then say "autopilot
+on", then "altitude hold" and a heading. "Autopilot on" alone holds whatever
+pitch the aircraft had when it engaged, and said after the modes it puts them
+back to pitch and roll hold; on 2026-11-30 the 737 zoomed and dived that way.
+A pause (`command sim/operation/pause_toggle`) carries over into the next
+`fly`, which then reports the flight still paused: toggle it again.
+
 **The Tier 1 checklist, unattended (A2):**
 
 ```bash

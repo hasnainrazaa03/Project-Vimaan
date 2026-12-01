@@ -27,6 +27,16 @@ version: what is left, and what became of the old R-01 to R-20 list.
   [Phase G](PHASE_PLAN.md#phase-g-generalization-beyond-one-voice) and
   [DATA_SOURCES.md](DATA_SOURCES.md).
 
+## Left to check
+
+- **Unplugging a microphone** mid-flight (#133): built, installed and tested
+  without hardware. The owner's check with a real plug-in microphone is
+  still to do.
+- **One full sweep** (every scenario on the nine aircraft, about 7 hours)
+  before the repository goes public: the eight other aircraft first, the
+  SF50's runs last. See
+  [Readiness sweep and open items](PHASE_PLAN.md#readiness-sweep-and-open-items).
+
 ## The old list
 
 | ID | Item | Now |
