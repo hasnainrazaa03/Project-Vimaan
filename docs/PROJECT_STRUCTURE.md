@@ -207,6 +207,8 @@ What a model folder holds is in [ARCHITECTURE.md](ARCHITECTURE.md#104-what-a-mod
 | `check_xplane_refs.py` | Checks every dataref and command Vimaan uses exists in an X-Plane install. |
 | `build_real_voice_set.py` | Freezes the real-voice test set (`tests/fixtures/real_voice.jsonl`) from labelled recordings. |
 | `stt_benchmark.py` | Compares recognisers on recorded commands, end to end. |
+| `voice_sets.py` | Phase G.2a, measuring only: a model on voices other than the owner's. Builds three sets (ATCOSIM controllers' commands cut from their callsigns, Speech Commands single words, Kokoro voices in a clean and a noisy room), hears them as the voice worker does and judges them as the gate does. Data and results in `~/Vimaan_Logs/measuring/voices`. |
+| `voice_tts.py` | Speaks `voice_sets.py`'s phrases with Kokoro's 28 English voices (Apache 2.0), in its own Python 3.12 environment; never falls back to espeak-ng. |
 | `fetch_atc_corpora.py` | Fetches transcripts from open ATC speech corpora into a phrasing bank. |
 | `vimaan_log_report.py` | Summarises a session's logs from `~/Vimaan_Logs/`. |
 | `bootstrap_github_issues.sh` | One-time set-up of the GitHub issue labels, and issues for the first audit's open items. |
