@@ -331,3 +331,24 @@ def test_a_heading_said_as_two_digits_lost_one(intent, text, lost):
     from vimaan_nlu.validators import heading_digit_lost
 
     assert heading_digit_lost(intent, text) is lost
+
+
+# The gate's mirror of the handlers that ask which way (model_gate.decide)
+@pytest.mark.parametrize(
+    ("intent", "action", "asks"),
+    [
+        ("toggle_autopilot", {"state": "up", "instance": "1"}, True),  # "autopilot up please"
+        ("toggle_autopilot", {"state": "off", "instance": "1"}, False),
+        ("toggle_autothrottle", {"state": "up", "instance": "2"}, True),
+        ("toggle_landing_gear", {"state": "on"}, True),
+        ("toggle_landing_gear", {"state": "down"}, False),
+        ("set_flaps", {}, True),  # "select flaps": "Flaps up or down?"
+        ("set_flaps", {"position": "full"}, False),
+        ("set_flaps", {"flap_setting": "15"}, False),
+        ("set_autopilot_heading", {"degrees": "270"}, False),
+    ],
+)
+def test_what_the_plugins_handlers_ask_about(intent, action, asks):
+    from vimaan_nlu.validators import handler_asks
+
+    assert handler_asks(intent, action) is asks
