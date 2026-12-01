@@ -6,6 +6,8 @@ say 21,000, so the wrong target was set with no sign of doubt. Nothing in the
 transcript can settle it, so when both readings are valid and different the
 plugin asks instead of picking one. A bare-number reply to that question
 ("one thousand") is accepted only when it is one of the two values offered.
+A heading, course or flight level heard as "to" and two digits ("heading to
+seven zero") is asked the same way: 070 as heard, 270 as said.
 
 The other way round (``to_reading``): a frequency, auto brake setting or
 squawk that is impossible as heard ("standby two one two two decimal eight",
@@ -46,6 +48,11 @@ TARGET_SLOTS = {
 # Said as three digits ("two seven zero", "speed two one zero"), the "two" is
 # taken as a digit.
 THREE_DIGIT_SLOTS = {"degrees", "flight_level", "speed"}
+# Heard the other way: "heading to seven zero" is 070 as heard, but nobody says
+# a heading as "to" and two digits, and "two seven zero" sounds the same (the
+# owner's loud-cabin test, 2026-11-30: 270 said, 070 set). Headings, courses
+# and flight levels; a speed that low is refused anyway.
+TO_TWO_DIGITS_SLOTS = {"degrees", "flight_level"}
 
 _NUMBER_WORDS = set(_UNIT_WORDS) | set(_TEEN_WORDS) | set(_TENS_WORDS) | _MAGNITUDE_WORDS
 
@@ -66,6 +73,18 @@ def two_or_to(intent: str, text: str) -> tuple[str, str] | None:
         return None
     words = text.lower().split()
     for i, word in enumerate(words):
+        if word == "to" and slot in TO_TWO_DIGITS_SLOTS:
+            run = words[i + 1 : i + 3]
+            after = words[i + 3 : i + 4]
+            if (
+                len(run) == 2
+                and all(w in _UNIT_WORDS for w in run)
+                and not any(w in _NUMBER_WORDS for w in after)
+            ):
+                as_two, as_to = _as_number(["two", *run]), _as_number(run)
+                if as_two is not None and as_to is not None and validate_slot(slot, as_two)[1]:
+                    return as_two, as_to
+            continue
         if word != "two" or (i > 0 and words[i - 1] in _NUMBER_WORDS):
             continue  # not "two", or the middle of a number ("one two zero")
         end = i + 1
