@@ -32,6 +32,44 @@ def test_two_valid_readings_are_ambiguous(heard, intent, as_two, as_to):
     assert two_or_to(intent, heard) == (as_two, as_to)
 
 
+COURSE = "set_course"
+
+
+@pytest.mark.parametrize(
+    ("heard", "intent", "as_two", "as_to"),
+    [
+        # The owner's loud-cabin test (2026-11-30): "heading two seven zero"
+        # heard as "heading to seven zero" set 070.
+        ("heading to seven zero", HEADING, "270", "70"),
+        ("set heading to one two degrees", HEADING, "212", "12"),  # 2026-11-07 c0008
+        ("turn left heading to three zero", HEADING, "230", "30"),  # ATCOSIM
+        ("fly heading to niner zero", HEADING, "290", "90"),
+        ("set course to one eight", COURSE, "218", "18"),
+        ("flight level to eight zero", LEVEL, "280", "80"),
+    ],
+)
+def test_to_and_two_digits_is_ambiguous_for_three_digit_values(heard, intent, as_two, as_to):
+    assert two_or_to(intent, heard) == (as_two, as_to)
+
+
+@pytest.mark.parametrize(
+    ("heard", "intent"),
+    [
+        ("heading to zero seven zero", HEADING),  # three digits after "to"
+        ("set heading to one two zero degrees", HEADING),
+        ("heading to seven zero zero", HEADING),  # not a heading as heard or as two
+        ("heading to ninety", HEADING),  # said as a number, not digits
+        ("set heading to ten degrees", HEADING),
+        ("turn to heading zero seven zero", HEADING),
+        ("course to one eight zero", COURSE),
+        ("set speed to four zero", "set_autopilot_speed"),  # a speed that low is refused
+        ("altitude to five zero", ALTITUDE),
+    ],
+)
+def test_to_and_other_numbers_is_not_ambiguous(heard, intent):
+    assert two_or_to(intent, heard) is None
+
+
 @pytest.mark.parametrize(
     ("heard", "intent"),
     [

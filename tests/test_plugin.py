@@ -978,6 +978,20 @@ def test_com_with_no_port_spoken_tunes_com_1(sim):
             {"flight_level": "240"},
             "Flight level zero four zero or two four zero? Say all three digits.",
         ),
+        # The other way: "two seven zero" heard as "to seven zero" set 070 (the
+        # owner's loud-cabin test, 2026-11-30).
+        (
+            "heading to seven zero",
+            "set_autopilot_heading",
+            {"degrees": "70"},
+            "Heading zero seven zero or two seven zero? Say all three digits.",
+        ),
+        (
+            "set course to one eight",
+            "set_course",
+            {"degrees": "18"},
+            "Course zero one eight or two one eight? Say all three digits.",
+        ),
     ],
 )
 def test_ambiguous_target_asks_and_changes_nothing(sim, heard, intent, slots, question):
@@ -986,6 +1000,15 @@ def test_ambiguous_target_asks_and_changes_nothing(sim, heard, intent, slots, qu
     assert xp.writes == [] and xp.commands_fired == []
     assert events(plugin, "command_done")[-1]["outcome"] == "ambiguous"
     assert events(plugin, "ambiguous")[-1]["intent"] == intent
+
+
+def test_a_flight_level_after_to_is_refused_as_a_lost_digit(sim):
+    # Nobody says "to" right before a flight level, so it was refused before
+    # it could be asked: nothing is set either way.
+    _, plugin, xp = sim
+    heard = ("flight level to eight zero", "set_flight_level", {"flight_level": "80"})
+    assert say(plugin, *heard) == ["Say the whole number"]
+    assert xp.writes == []
 
 
 @pytest.mark.parametrize(
@@ -1200,6 +1223,7 @@ ALT_DIAL = "sim/cockpit2/autopilot/altitude_dial_ft"
 HDG_DIAL = "sim/cockpit2/autopilot/heading_dial_deg_mag_pilot"
 ASK_ALT = ("set altitude two one thousand feet", "set_autopilot_altitude", {"altitude": "21000"})
 ASK_HDG = ("set heading two twenty degrees", "set_autopilot_heading", {"degrees": "220"})
+ASK_HDG_TO = ("heading to seven zero", "set_autopilot_heading", {"degrees": "70"})
 
 
 @pytest.mark.parametrize(
@@ -1209,6 +1233,8 @@ ASK_HDG = ("set heading two twenty degrees", "set_autopilot_heading", {"degrees"
         (ASK_ALT, "twenty one thousand feet", ALT_DIAL, 21000.0),
         (ASK_HDG, "zero two zero", HDG_DIAL, 20.0),
         (ASK_HDG, "two two zero", HDG_DIAL, 220.0),
+        (ASK_HDG_TO, "two seven zero", HDG_DIAL, 270.0),
+        (ASK_HDG_TO, "zero seven zero", HDG_DIAL, 70.0),
     ],
 )
 def test_reply_with_an_offered_value_sets_it(sim, question, reply, dataref, value):
