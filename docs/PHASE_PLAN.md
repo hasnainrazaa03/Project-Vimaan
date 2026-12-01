@@ -1127,6 +1127,63 @@ committed; not a gate).
   replace the hand-written noise rules in the generator. Sources: public real
   speech, many-speaker TTS, room echo and noise (RIRS_NOISES), X-Plane's own
   sound, clipped starts.
+  - [x] **G.2a Measured on voices other than the owner's** (approved
+    2026-11-30; measuring only, no model change): `scripts/voice_sets.py`
+    and `scripts/voice_tts.py`. Each clip is heard as the voice worker hears a
+    command (Vosk, the shipped grammar, with the worker's 300 ms before the key
+    and 300 ms after it) and judged by what the plugin would do. Three sets,
+    none of them the owner's voice:
+    - **ATCOSIM:** 2,556 commands (flight level, heading, squawk) from 10
+      real controllers. Each was cut from its transmission with Vosk's word
+      times matched to the transcript; 214 couldn't be aligned.
+    - **Speech Commands:** 7,000 single words, 200 speakers each.
+    - **Kokoro voices:** 432 commands from the training templates (not the
+      held-out or dev ones), spoken by Kokoro-82M's 28 English voices
+      (Apache 2.0) and heard clean and in a simulated room with noise at
+      5–15 dB (RIRS_NOISES). Eight voices are set aside: later steps may
+      learn from the other twenty, never from them. 57 clips were left out
+      because a word was outside Kokoro's dictionary ("niner", "ILS",
+      "pitot", "baro", "FD"). Kokoro's espeak-ng fallback (GPL) is never
+      used.
+
+    | Set | v28 right / refused / wrong | v25 |
+    | --- | --- | --- |
+    | ATCOSIM | 789 / 1,564 / **202 (7.9%)** | 779 / 1,585 / 191 (7.5%) |
+    | Kokoro, clean | 1,168 / 30 / **8 (0.7%)** | v25 predates many of the commands |
+    | Kokoro, room with noise | 936 / 207 / **63 (5.2%)** | |
+    | Lone words acted on, of 7,000 | **11** | 37 |
+
+    - The voices set aside score like the rest: 0.9% wrong clean, 6.0% in
+      the room.
+    - ATCOSIM by speaker: 1% to 32% wrong.
+    - **Confidence doesn't separate the wrong ones:** 199 of ATCOSIM's 202
+      and 67 of Kokoro's 71 wrong actions were at ≥ 0.99, so the 0.55 floor
+      stopped none. A floor of 0.999 would stop 5 and 4 and lose 4 and 2
+      right ones.
+    - **What goes wrong:**
+      - Mostly the value: 170 of ATCOSIM's 202 and 62 of Kokoro's 71 are the
+        right command with a wrong number. A number word was lost ("three
+        three zero" heard "three three": flight level 33), changed, or heard
+        as another word ("two seven zero knots" as "tune seven zero": 70 kt).
+        The text is fluent, so no model can tell from it alone.
+      - The rest is the wrong command, from carrier words: "flight level" as
+        "flight lower" (a descent), "right engine" as "rate engine" (engine
+        one), "autopilot off" as "autopilot on".
+    - Measured swaps, with the set-aside voices excluded:
+      - ATCOSIM: flight → fly 226, level → lower 168, two → tune 93,
+        to → two 91, one → want 40, descend → disarm 38.
+      - Kokoro: confirm → confirmed 57, and → in 29, com → come 13,
+        two → tune 11, nav → now 8, right → rate 7.
+      - The generator's noise rules have none of these.
+    - The first run cut ATCOSIM's commands with 0.15 s and 0.25 s around
+      them and gave Kokoro's clips 0.2 s of quiet after. The worker's 0.3 s
+      (above) gave ATCOSIM 641 → 789 right and 182 → 202 wrong; Kokoro barely
+      moved (room 6.1% → 5.6% wrong). These figures are from the second run.
+    - **Found:** the plugin's handlers ask instead of acting when a toggle's
+      state isn't one they take ("autopilot up": "On or off?"; "select
+      flaps": "Flaps up or down?"). `model_gate.decide` doesn't model that,
+      so the gate counts those as acted. The measuring here counts them as
+      refused; the gate is unchanged.
 - [ ] **G.3 Recipe:** fewer epochs and calibrated confidence, compared on
   dev and on the real-voice measuring sets; gate only the final candidate.
 - [ ] **G.4 More voices:** the owner's new flights (one session held out as a
