@@ -138,6 +138,7 @@ def decide(p: dict[str, Any]) -> tuple[str, str, dict[str, Any]]:
         clipped_number,
         flight_level_not_flown,
         flight_level_too_low,
+        handler_asks,
         has_command_word,
         heading_digit_lost,
         heading_number_lost,
@@ -222,6 +223,8 @@ def decide(p: dict[str, Any]) -> tuple[str, str, dict[str, Any]]:
     instances = cmd.params.get("instances")
     if instances and intent != "toggle_engine" and action.get("instance", "1") not in instances:
         return no("no_such_instance")
+    if handler_asks(intent, action):
+        return no("handler_asks")  # "On or off?", "Flaps up or down?"
     return "act", intent, action
 
 

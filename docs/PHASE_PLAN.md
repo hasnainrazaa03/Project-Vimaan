@@ -1153,6 +1153,14 @@ committed; not a gate).
     flight level below 100 or a two-digit heading. So no measured set could
     show a meant short value being refused; that rests on how levels and
     headings are said.
+  - Installed (#141) and checked in the sim on the 737, by text and by
+    generated voice:
+    - Asked again, nothing set: "heading one zero", "flight level three
+      three", "course one eight".
+    - Still asked as "to" or "two": "heading to seven zero".
+    - Set: "heading zero one zero", "flight level three three zero",
+      "flight level zero four zero" and "flight level eight zero".
+    - Tier 1 passed 33/33.
 - [ ] **G.2 Measured recognizer noise:** confusions from (said, heard) pairs
   replace the hand-written noise rules in the generator. Sources: public real
   speech, many-speaker TTS, room echo and noise (RIRS_NOISES), X-Plane's own
@@ -1213,7 +1221,10 @@ committed; not a gate).
       state isn't one they take ("autopilot up": "On or off?"; "select
       flaps": "Flaps up or down?"). `model_gate.decide` doesn't model that,
       so the gate counts those as acted. The measuring here counts them as
-      refused; the gate is unchanged.
+      refused. Fixed on 2026-11-30: `decide` now asks where a handler asks
+      (`validators.handler_asks`), and a test drives each of those handlers
+      in the plugin with a value it doesn't take, to keep the two the same.
+      v28's gate counts didn't change.
   - [x] **G.2b Measured swaps in the training data** (approved 2026-11-30):
     tried, **not adopted**. The tools are kept.
     - **Split before anything learned from the sets:** the eight Kokoro

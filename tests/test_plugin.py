@@ -5011,3 +5011,39 @@ def test_the_microphone_lost_and_found_is_said(sim):
     assert events(plugin, "mic_lost")[0]["error"] == "OSError: no sound"
     assert events(plugin, "mic_open")[0]["device"] == "MacBook Pro Microphone"
     assert events(plugin, "speak")[-1]["cmd"] is None  # not a reply to a command
+
+
+# ---------------------------------------------------------------------------
+# The gate's mirror of the handlers that ask which way (validators.HANDLER_STATES)
+# ---------------------------------------------------------------------------
+@pytest.mark.parametrize(
+    "intent", sorted(__import__("vimaan_nlu.validators").validators.HANDLER_STATES)
+)
+def test_each_handler_asks_about_a_state_it_doesnt_take(sim, intent):
+    from vimaan_nlu.validators import HANDLER_STATES, handler_asks
+
+    _, plugin, xp = sim
+    wrong = "on" if HANDLER_STATES[intent] == ("up", "down") else "up"
+    slots = {"state": wrong, "instance": "1"}
+    assert handler_asks(intent, slots)
+    said = {
+        "toggle_autopilot": "autopilot",
+        "toggle_flight_director": "flight director",
+        "toggle_autothrottle": "auto throttle",
+        "toggle_parking_brake": "parking brake",
+        "toggle_engine": "engine one",
+        "toggle_yaw_damper": "yaw damper",
+        "toggle_landing_gear": "gear",
+    }[intent]
+    replies = say(plugin, f"{said} {wrong}", intent, slots)
+    assert replies and replies[-1].endswith("?"), replies
+    assert xp.writes == [] and xp.commands_fired == []
+
+
+def test_flaps_with_no_setting_ask_which_way(sim):
+    from vimaan_nlu.validators import handler_asks
+
+    _, plugin, xp = sim
+    assert handler_asks("set_flaps", {})
+    assert say(plugin, "select flaps", "set_flaps", {}) == ["Flaps up or down?"]
+    assert xp.writes == [] and xp.commands_fired == []
