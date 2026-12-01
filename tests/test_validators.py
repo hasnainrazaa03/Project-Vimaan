@@ -286,3 +286,48 @@ class TestPlausibility:
 )
 def test_bare_command(text, intent):
     assert bare_command(text) == intent
+
+
+# ---------------------------------------------------------------------------
+# Phase G.2c: a three-digit level or heading that lost a digit
+# ---------------------------------------------------------------------------
+@pytest.mark.parametrize(
+    ("text", "value", "low"),
+    [
+        ("flight level three three", "33", True),  # "three three zero"
+        ("climb flight level forty", "40", True),  # "two forty"
+        ("flight level four", "4", True),
+        ("flight level zero four zero", "40", False),  # all three digits: meant
+        ("flight level oh four zero", "40", False),
+        ("flight level eight zero", "80", False),  # FL 80, as Europe says it
+        ("flight level three three zero", "330", False),
+    ],
+)
+def test_a_flight_level_below_fifty_lost_a_digit(text, value, low):
+    from vimaan_nlu.validators import flight_level_too_low
+
+    assert flight_level_too_low("set_flight_level", {"flight_level": value}, text) is low
+    assert not flight_level_too_low("set_autopilot_altitude", {"flight_level": value}, text)
+
+
+@pytest.mark.parametrize(
+    ("intent", "text", "lost"),
+    [
+        ("set_autopilot_heading", "heading one zero", True),  # "one eight zero"
+        ("set_autopilot_heading", "turn left heading seven zero", True),
+        ("set_autopilot_heading", "heading one zero degrees", True),
+        ("set_course", "course one eight", True),
+        ("set_course", "nav two course one eight", True),
+        ("set_autopilot_heading", "heading to seven zero", False),  # asked: "to" or "two"
+        ("set_autopilot_heading", "heading zero one zero", False),
+        ("set_autopilot_heading", "heading ninety", False),  # a number, not digits
+        ("set_autopilot_heading", "heading one ten", False),
+        ("set_autopilot_heading", "heading two seven zero", False),
+        ("set_flight_level", "flight level eight zero", False),  # not a heading
+        ("set_autopilot_heading", "heading mode", False),
+    ],
+)
+def test_a_heading_said_as_two_digits_lost_one(intent, text, lost):
+    from vimaan_nlu.validators import heading_digit_lost
+
+    assert heading_digit_lost(intent, text) is lost

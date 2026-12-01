@@ -134,8 +134,29 @@ def test_gate_counts_a_lost_digit_as_not_acted_on():
         "original_text": "turn left heading want seven zero",
     }
     assert model_gate.decision(p) == ("lost_digits", {})
+    # Phase G.2c: two digits alone are a heading that lost one too.
     p["original_text"] = "turn left heading seven zero"
+    assert model_gate.decision(p) == ("two_digit_heading", {})
+    p["original_text"] = "turn left heading seventy"  # said as a number, not digits
     assert model_gate.decision(p)[0] == "act"
+
+
+def test_gate_counts_a_flight_level_below_fifty_as_not_acted_on():
+    # Phase G.2c: "flight level three three zero" heard "flight level three three".
+    p = {
+        "intent": "set_flight_level",
+        "slots": {"flight_level": "33"},
+        "confidence": 0.99,
+        "normalized_text": "flight level 33",
+        "original_text": "flight level three three",
+    }
+    assert model_gate.decision(p) == ("low_flight_level", {})
+    p.update(
+        slots={"flight_level": "80"},
+        normalized_text="flight level 80",
+        original_text="flight level eight zero",
+    )
+    assert model_gate.decision(p)[0] == "act"  # FL 80, said as Europe says it
 
 
 def test_gate_counts_a_question_as_not_acted_on():

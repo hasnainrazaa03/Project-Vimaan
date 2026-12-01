@@ -1607,8 +1607,34 @@ def test_a_heading_that_lost_a_digit_asks_again(sim):
     assert spoken == ["Say the whole number"]
     assert xp.writes == []
     assert events(plugin, "implausible")[-1]["reason"] == "lost_digits"
-    say(plugin, "turn left heading seven zero", "set_autopilot_heading", {"degrees": "70"})
+    # Phase G.2c: two digits alone lost one too ("one eight zero" heard "one zero").
+    spoken = say(plugin, "turn left heading seven zero", "set_autopilot_heading", {"degrees": "70"})
+    assert spoken == ["Say the heading as three digits"]
+    assert xp.writes == []
+    assert events(plugin, "implausible")[-1]["reason"] == "two_digit_heading"
+    say(plugin, "turn left heading zero seven zero", "set_autopilot_heading", {"degrees": "70"})
     assert xp.writes[-1] == ("sim/cockpit2/autopilot/heading_dial_deg_mag_pilot", 70.0)
+
+
+@pytest.mark.parametrize(
+    ("heard", "intent", "slots", "reply"),
+    [
+        (
+            "flight level three three",
+            "set_flight_level",
+            {"flight_level": "33"},
+            "Say the whole number",
+        ),
+        ("flight level forty", "set_flight_level", {"flight_level": "40"}, "Say the whole number"),
+        ("course one eight", "set_course", {"degrees": "18"}, "Say the course as three digits"),
+    ],
+)
+def test_a_level_or_course_that_lost_a_digit_asks_again(sim, heard, intent, slots, reply):
+    # Phase G.2c, measured on voices Vimaan never learned from.
+    _, plugin, xp = sim
+    assert say(plugin, heard, intent, slots) == [reply]
+    assert xp.writes == [] and xp.commands_fired == []
+    assert events(plugin, "command_done")[-1]["outcome"] == "rejected"
 
 
 def test_a_vertical_speed_off_the_dial_steps_is_refused(sim):

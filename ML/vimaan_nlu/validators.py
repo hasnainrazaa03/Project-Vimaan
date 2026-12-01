@@ -194,6 +194,56 @@ def lost_digits(intent: str, slots: Mapping[str, Any], text: str) -> bool:
     return start > 0 and words[start - 1] not in _BEFORE_NUMBER[intent]
 
 
+# Phase G.2c: a three-digit level or heading heard with a digit lost, as a
+# command that reads right ("flight level three three zero" heard "flight
+# level three three": FL 33). On voices Vimaan never learned from (the
+# set-aside ATCOSIM controllers, scripts/voice_sets.py) these were 91 of
+# v28's 140 wrong actions; nothing right was refused, there or on the
+# owner's recordings.
+MIN_FLIGHT_LEVEL = 50  # none lower is flown or cleared
+_SAID_AS_THREE_DIGITS = frozenset({"set_autopilot_heading", "set_course"})
+_DIGIT_WORDS = frozenset("zero oh one two three four five six seven eight nine niner".split())
+
+
+def _last_number(text: str) -> tuple[list[str], int]:
+    """The last run of number words in ``text``, and where it starts (-1: none)."""
+    words = text.lower().split()
+    end = max((i for i, w in enumerate(words) if w in _SPOKEN_NUMBER or w.isdigit()), default=None)
+    if end is None:
+        return [], -1
+    start = end
+    while start > 0 and (words[start - 1] in _SPOKEN_NUMBER or words[start - 1].isdigit()):
+        start -= 1
+    return words[start : end + 1], start
+
+
+def flight_level_too_low(intent: str, slots: Mapping[str, Any], text: str) -> bool:
+    """A flight level below FL50, unless said as all three digits ("flight
+    level zero four zero"): a digit was lost ("three three", "forty" for
+    "two forty"). Ask again."""
+    value = str(slots.get("flight_level") or "").strip()
+    if intent != "set_flight_level" or not value.isdigit() or int(value) >= MIN_FLIGHT_LEVEL:
+        return False
+    said, _ = _last_number(text)
+    three_digits = (
+        len(said) == 3 and said[0] in ("zero", "oh") and all(w in _DIGIT_WORDS for w in said)
+    )
+    return not three_digits
+
+
+def heading_digit_lost(intent: str, text: str) -> bool:
+    """A heading or course said as just two digits ("heading one zero"): they
+    are said as three ("zero one zero"), so one was lost ("one eight zero"
+    heard "one zero"). Ask again. Not right after "to": "heading to seven
+    zero" may be "two seven zero", and that is asked about
+    (``ambiguity.two_or_to``)."""
+    if intent not in _SAID_AS_THREE_DIGITS:
+        return False
+    said, start = _last_number(text)
+    after_to = start > 0 and text.lower().split()[start - 1] == "to"
+    return len(said) == 2 and all(w in _DIGIT_WORDS for w in said) and not after_to
+
+
 # Words that can come with a bare command noun: "the landing gear".
 _BARE_EXTRA = frozenset({"the", "landing", "please", "uh", "um", "er"})
 

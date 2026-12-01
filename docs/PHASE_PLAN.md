@@ -1123,6 +1123,35 @@ committed; not a gate).
   - Left open for the owner: a narrower version, digit-by-digit numbers only,
     lets that clip through and catches 123 instead of 127 on ATCOSIM. It was
     found through a gate clip.
+- [x] **G.2c A digit lost from a level or heading** (approved 2026-11-30,
+  from the G.2a and G.2b measurements). Most of v28's wrong actions on
+  other voices were a three-digit value with a digit lost, heard as a
+  command that reads right: "flight level three three zero" heard "flight
+  level three three" (FL 33), "heading one eight zero" heard "heading one
+  zero". G.1 let these through, since the word before the number is one
+  the phrasings use. Two refusals now ask again:
+  - A flight level below FL50, unless said as all three digits ("flight
+    level zero four zero", said once in a test flight): "Say the whole
+    number". None lower is flown or cleared; FL 80 as "flight level eight
+    zero" still acts.
+  - A heading or course said as just two digits ("heading one zero"),
+    except right after "to", which is asked about as "to" or "two" (#136):
+    "Say the heading as three digits" ("Say the course …").
+  - Measured on the set-aside ATCOSIM controllers before building (G.2b's
+    split): 91 of v28's 140 wrong actions stopped, none right lost.
+
+  | | before | after |
+  | --- | --- | --- |
+  | ATCOSIM, all 10 controllers (right / refused / wrong) | 789 / 1,564 / 202 (7.9%) | 789 / 1,698 / 68 (2.7%) |
+  | ATCOSIM, the 5 set aside | 451 / 633 / 140 | 451 / 724 / 49 |
+  | Kokoro voices | 2,104 / 237 / 71 | 2,104 / 242 / 66 |
+  | Lone words acted on | 11 | 11 |
+  | Gate: old data, owner's 118, held-out 57, gold | 24,340 / 872 / 2; 89 / 29 / 0; 48 / 9 / 0; 127 of 127 | the same |
+
+  - Caveat: the ATCOSIM set holds only three-digit values (that is what was
+    cut from it) and the training data has no flight level below 100, so
+    the evidence that nothing meant is refused comes from the owner's
+    recordings, gold and the old data, which hold none either way.
 - [ ] **G.2 Measured recognizer noise:** confusions from (said, heard) pairs
   replace the hand-written noise rules in the generator. Sources: public real
   speech, many-speaker TTS, room echo and noise (RIRS_NOISES), X-Plane's own
