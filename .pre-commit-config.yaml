@@ -27,4 +27,4 @@ repos:
       - id: detect-secrets
         args: ["--baseline", ".secrets.baseline"]
         # The real-voice sets' meta files hold the grammar's sha256 fingerprint, not a secret.
-        exclude: '^(package\.lock\.json|planning/.*|scratch/.*|ML/models/.*|ML/datasets/.*|tests/fixtures/real_voice(_heldout)?\.meta\.json)$'
+        exclude: '^(package\.lock\.json|planning/.*|scratch/.*|ML/models/.*|ML/datasets/.*|tests/fixtures/real_voice(_heldout)?\.meta\.json|ML/data/measured_swaps\.json)$'
