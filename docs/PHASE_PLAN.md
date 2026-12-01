@@ -23,7 +23,7 @@ Last updated 2026-11-21.
 | A | Automated testing in the sim: a test bridge, recorded voice, scenarios, then takeoff and landing, so the tier checklists run without a pilot | ✅ Done: Tier 1 passes 121/121 unattended on four aircraft (2026-11-12); takeoff, landing, go-around and an engines-off restart on all four (2026-11-19) | #36–#40 |
 | T2 | Tier 2: radios & navigation → **v25** | ✅ closed 2026-11-16: runner in the sim 95/95 on four aircraft (v25) and the owner's real-voice check passed (v26: 16 of 17 radio lines right first time, the other refused) | #43, #46 |
 | T3 | Tier 3: switches (lights, anti-ice, electrical, fuel pumps, yaw damper, signs, speed brakes, autobrake) → **v26** | ✅ closed 2026-11-16: v26 passed every gate and was installed (2026-11-14); runner in the sim 127/127 on four aircraft; the owner's real-voice check passed (51 right, 4 refused, 0 wrong of 55) | #50, #51, #52, #54, #56–#60 |
-| G | Generalization: beyond the owner's voice (measured recognizer noise, other voices, calibration, other recognizers) | 🟡 measured on real voices (2026-11-14); lost-digit refusal built; G.5 and G.6 closed 2026-11-21: Vosk stays, since every other recognizer adds delay after key-up | #55 |
+| G | Generalization: beyond the owner's voice (measured recognizer noise, other voices, calibration, other recognizers) | 🟡 G.1, G.2, G.3, G.5, G.6 done. Measured on voices Vimaan never learned from (2026-11-30): 10 real controllers and 28 synthetic voices. Training on the measured mishearings didn't help (G.2b). Refusals for numbers that lost a digit or can't be flown cut wrong actions on the controllers from 7.9% to 1.1% with nothing right lost (G.2c, G.2d; installed and checked in the sim). Confidence can't tell right from wrong on new voices, so the floor stays (G.3). Vosk stays (G.5). Left: G.4, other people recording, which needs volunteers | #55, #138, #140–#143 |
 | T4 | Tier 4: questions (read-only) → **v26 + question model q2** | ✅ closed 2026-11-19: runner in the sim on four aircraft (q1 143/144, the miss a moving EGT; q2 148/148 with the phase question); the owner's real-voice check passed (46 of 50 right first time, none acted on) | #64–#70, #76 |
 | F | Flight context: phase of flight and envelope margins, every second; safety rules and callouts read it | ✅ closed 2026-11-19: tracker and margins flown on four aircraft (takeoff, landing, go-around, restart); the three phase rules held in the sim, the callouts quiet but for one real flap-speed call; "what phase of flight" answered (q2) | #71–#76, #84 |
 | C | Conversational copilot: free speech answered and acted on through the same handlers, safety rules and read-backs | ⬜ the last phase: a local model only, no cost per use (owner, 2026-11-21) | |
@@ -1284,6 +1284,15 @@ committed; not a gate).
   ATCOSIM's base is 2,552 clips (not 2,555), because the three FL 272 and
   FL 233 transcripts are refused even as said. Neither the training data
   nor the gate's sets has such a value or such a turn.
+  - Installed (#143) and checked in the sim on the 737, by text and by
+    generated voice:
+    - Asked again, nothing set: "climb flight level two six seven",
+      "turn left heading", "fly heading". #142's handler questions held
+      too: "autopilot up" got "On or off?", "select flaps" got "Flaps up
+      or down?".
+    - Set: "flight level two six zero", "turn left heading two seven zero",
+      "turn right heading one eight zero". "heading mode" is still the mode.
+    - Tier 1 passed 33/33.
 - [x] **G.3 Recipe and calibrated confidence:** closed 2026-11-30 after
   measuring; nothing changed, and the floor stays at 0.55. On every command
   v28 acts on in the set-aside halves, no score tells a right action from a
