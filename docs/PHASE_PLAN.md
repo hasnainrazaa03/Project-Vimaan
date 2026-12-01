@@ -1149,9 +1149,10 @@ committed; not a gate).
   | Gate: old data, owner's 118, held-out 57, gold | 24,340 / 872 / 2; 89 / 29 / 0; 48 / 9 / 0; 127 of 127 | the same |
 
   - Caveat: the ATCOSIM set holds only three-digit values (that is what was
-    cut from it) and the training data has no flight level below 100, so
-    the evidence that nothing meant is refused comes from the owner's
-    recordings, gold and the old data, which hold none either way.
+    cut from it), and neither the training data nor the gate's sets hold a
+    flight level below 100 or a two-digit heading. So no measured set could
+    show a meant short value being refused; that rests on how levels and
+    headings are said.
 - [ ] **G.2 Measured recognizer noise:** confusions from (said, heard) pairs
   replace the hand-written noise rules in the generator. Sources: public real
   speech, many-speaker TTS, room echo and noise (RIRS_NOISES), X-Plane's own
