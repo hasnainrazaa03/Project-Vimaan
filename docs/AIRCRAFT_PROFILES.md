@@ -452,16 +452,26 @@ before, in order, it broke only after the SF50's.
   those 93, and for 7 s on a healthy 737 trimming hard out of an air start's
   dive (the servo working). The first warning (#124) used it and gave two
   false alarms in its flight test; #125 switched to the servo.
+- **The A330 too** (found in the full sweep, 2026-12-01). Its autopilot
+  (`preconfigured_ap_type` 12) does the same after the SF50's runs. Its
+  servo read exactly 0.0 in 20 of 20 samples, and later 58 of 58, with
+  altitude hold on, while it sank at 600 to 2,500 fpm. One A330 flew into
+  the ground after its run, and another reached 334 kt before the autopilot
+  let go ("Autopilot disconnected. Overspeed."). In fresh sessions its servo
+  moved (+0.22 to −0.32) and was never exactly 0 in 128 readings on altitude
+  hold. Three full flights (tier 1, landing, go-around) passed with the
+  runner's check on and nothing flagged. #145 added type 12 to the warning
+  and to the runner's check.
 - **Vimaan warns the pilot** (`vimaan_nlu/disconnect.py`, `TrimOnlyWatch`):
-  an airliner autopilot on altitude hold with the servo at exactly 0 for
-  3 s gets "Caution: autopilot pitch isn't working. Watch your altitude, and
+  an airliner or A330 autopilot on altitude hold with the servo at exactly 0
+  for 3 s gets "Caution: autopilot pitch isn't working. Watch your altitude, and
   restart X-Plane.", once per altitude hold, logged as
   `autopilot_trim_only` (with the servos and `st55_trim`, for the record).
 - **The test runner** flags it rather than failing Vimaan for it
   (`simtest/scenario.py`, `XPLANE_TRIM_ONLY`, #123): it looks after each
   step (twice, a second apart), marks every failed sim check from then on
-  with `xplane_state`, and warns at the start of a 737 or MD-82 run when the
-  SF50's autopilot flew earlier in the same X-Plane session. The SF50 is
+  with `xplane_state`, and warns at the start of a 737, A330 or MD-82 run
+  when the SF50's autopilot flew earlier in the same X-Plane session. The SF50 is
   last in `all` and `new` (`simtest/tier1.py`). The jets' landing and
   restart failures in the sweep were this state.
 

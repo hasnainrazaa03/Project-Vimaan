@@ -173,7 +173,7 @@ These **fail safe**: if a relevant dataref is unavailable, the situation is trea
 ### Autopilot warnings
 
 - **Disconnects:** when the autopilot drops out on its own, Vimaan says so and names the likely cause if it can tell ("Autopilot disconnected. Stick moved."; "…by a switch or button").
-- **X-Plane's trim-only altitude hold:** after the SF50 has flown on its autopilot, X-Plane can leave the airliner autopilot (737, MD-82) holding altitude on trim alone until X-Plane restarts, and the jet zooms or porpoises. When altitude hold engages in that state Vimaan says *"Caution: autopilot pitch isn't working. Watch your altitude, and restart X-Plane."*
+- **X-Plane's trim-only altitude hold:** after the SF50 has flown on its autopilot, X-Plane can leave the airliner autopilot (737, MD-82) and the A330's holding altitude on trim alone until X-Plane restarts, and the jet zooms, porpoises or sinks. When altitude hold engages in that state Vimaan says *"Caution: autopilot pitch isn't working. Watch your altitude, and restart X-Plane."*
 
 ### Callouts (opt-in)
 
@@ -281,7 +281,7 @@ Watch a run live: `python ML/training_monitor.py` (http://localhost:8788), or th
 
 **Question model q2** (question gate against q1): new phrasings intent 0.9990 (14,050 rows); gold 20/20 questions right and 96/96 commands and fragments not answered; 6,381 of 6,386 non-questions declined; p95 7.2 ms.
 
-**In the sim** (`simtest`, November 2026): tier 1 and 2, relative commands, both checklist scenarios, takeoff and go-around pass on all nine aircraft, and tier 3 on eight (the ninth lost one step to the generated test voice). Questions (tier 4): 35/35, 35/36, 38/39 and 39/40 on the Baron, King Air, 737 and A330. The jets' landing and restart failures were X-Plane's trim-only altitude hold (see [Autopilot warnings](#autopilot-warnings)), not Vimaan.
+**In the sim** (`simtest`, full sweep 2026-12-01): every scenario on all nine aircraft, about 6 hours in one X-Plane session. 103 of 108 runs passed. The other five were the test's own flying (two landing rollouts and an A330 glideslope capture, all passing when re-run) or the generated test voice misheard (twice: "prop heat" heard "probe heat" turned the A330's pitot heat on; a heading missing a digit was asked again). The sweep also found X-Plane's trim-only altitude hold on the A330 (see [Autopilot warnings](#autopilot-warnings)), which Vimaan now warns about there too.
 
 **Other people's voices** (2026-11-30): on 2,552 commands from 10 real air traffic controllers (ATCOSIM), voices Vimaan never learned from, it acts wrongly on 1.1% and asks again or refuses when the words don't add up; on 28 synthetic voices (Kokoro) in a noisy room, 4.8%. Nearly all the wrong ones are a number heard wrong but still plausible, which the read-back is there to catch ([docs/PHASE_PLAN.md](docs/PHASE_PLAN.md), "Phase G").
 

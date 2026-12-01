@@ -314,7 +314,7 @@ DREF_NULLZONE = "sim/joystick/joystick_pitch_nullzone"  # one serves all axes
 DREF_AP_POWER = "sim/cockpit2/autopilot/autopilot_has_power"
 DREF_AP_FAIL = "sim/cockpit2/autopilot/otto_fail_warn"
 DREF_AP_DISCONNECT_WARNING = "sim/cockpit2/autopilot/autopilot_disconnect"
-# X-Plane's airliner autopilot on trim alone (vimaan_nlu.disconnect.TrimOnlyWatch:
+# X-Plane's airliner and A330 autopilots on trim alone (vimaan_nlu.disconnect.TrimOnlyWatch:
 # the elevator servo is the sign; st55_trim is logged with the warning).
 DREF_AP_TYPE = "sim/aircraft/autopilot/preconfigured_ap_type"
 DREF_TRIM_ONLY = "sim/cockpit2/autopilot/st55_trim"
@@ -2390,8 +2390,8 @@ class PythonInterface:
             self._on_autopilot_drop(previous, state, now)
 
     def _warn_trim_only(self):
-        """X-Plane's airliner autopilot is holding altitude on trim alone:
-        the jet will zoom or porpoise (vimaan_nlu.disconnect.TrimOnlyWatch)."""
+        """X-Plane's airliner or A330 autopilot is holding altitude on trim
+        alone: the jet will zoom, porpoise or sink (vimaan_nlu.disconnect.TrimOnlyWatch)."""
         floats = {k: _round(self._read_float(n), 1) for k, n in STATE_FLOATS.items()}
         self.tel.event(
             "autopilot_trim_only",

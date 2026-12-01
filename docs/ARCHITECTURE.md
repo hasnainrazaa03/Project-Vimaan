@@ -227,7 +227,7 @@ The phase is read by:
 - the checklist suggestions (`checklists.Suggestions`, opt-in),
 - the answer to "what phase are we in".
 
-Also once a second, the **autopilot watch** reads the autopilot's modes and logs every change, including ones Vimaan didn't make. When the autopilot drops out on its own, `disconnect.py` uses the recent stick input and the autopilot-off commands anyone fired to name the likely cause ("Autopilot disconnected. Stick moved."). It also spots X-Plane's trim-only altitude hold: after the SF50 has flown, X-Plane's airliner autopilot (737, MD-82) can hold altitude with its elevator servo at 0. When altitude hold has been in that state for 3 s, Vimaan says "Caution: autopilot pitch isn't working. Watch your altitude, and restart X-Plane."
+Also once a second, the **autopilot watch** reads the autopilot's modes and logs every change, including ones Vimaan didn't make. When the autopilot drops out on its own, `disconnect.py` uses the recent stick input and the autopilot-off commands anyone fired to name the likely cause ("Autopilot disconnected. Stick moved."). It also spots X-Plane's trim-only altitude hold: after the SF50 has flown, X-Plane's airliner autopilot (737, MD-82) and the A330's can hold altitude with the elevator servo at 0. When altitude hold has been in that state for 3 s, Vimaan says "Caution: autopilot pitch isn't working. Watch your altitude, and restart X-Plane."
 
 ---
 

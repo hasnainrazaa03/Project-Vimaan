@@ -344,12 +344,12 @@ def _run(args: argparse.Namespace) -> int:
         if (why := _model_lacks(args.checklist, state)) is not None:
             print(f"✕ {why}", file=sys.stderr)
             return 2
-        if name in tier1.AIRLINER_AP and (
+        if name in tier1.TRIM_ONLY_FLEET and (
             since := scenario.sf50_autopilot_since(state.get("events"))
         ):
             print(
                 f"⚠ The SF50's autopilot flew in this X-Plane session (from {since[11:16]}):"
-                f" X-Plane may now hold the {name}'s altitude on trim alone, and it zooms."
+                f" X-Plane may now hold the {name}'s altitude on trim alone (it zooms or sinks)."
                 " Restart X-Plane for a clean run."
             )
         started = datetime.now().isoformat(timespec="seconds")

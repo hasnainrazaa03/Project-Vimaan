@@ -216,7 +216,7 @@ A frequency, auto brake setting or squawk that is impossible as heard, but valid
 
 **Autopilot disconnects:** when the autopilot drops and Vimaan didn't do it, Vimaan says so with the likely cause: "Autopilot disconnected. Stick moved." (pilot stick input in the last 4 s), "…by a switch or button." (an autopilot-off command from a key, joystick button or cockpit click), "…Overspeed." (above the aircraft's Vne / Vmo or Mmo: Airbus high-speed protection takes the autopilot), "…The autopilot has no power.", "…Autopilot failure.", or just "Autopilot disconnected." It stays quiet when you asked Vimaan for "autopilot off", during the probe, and for 10 s after a flight or aircraft loads. Each one is logged as `autopilot_disconnect` with the stick peak, the commands seen, power and fail flags and the joystick null zone; the null zone is also logged per aircraft as `joystick`. A null zone of 0% lets a resting stick fly the aircraft (and, on airliners, take the autopilot off): 10–15% is usual.
 
-**Autopilot pitch not working (X-Plane's trim-only altitude hold):** after the SF50 has flown on its autopilot, X-Plane's airliner autopilot (the 737 and MD-82) can hold altitude on trim alone until X-Plane restarts: its elevator servo (`sim/joystick/servo_pitch_ratio`) reads 0 and the jet zooms or porpoises. When an airliner autopilot is on altitude hold with that servo at exactly 0 for 3 s, Vimaan says "Caution: autopilot pitch isn't working. Watch your altitude, and restart X-Plane." once per altitude hold, and logs `autopilot_trim_only` (`vimaan_nlu/disconnect.py`, `TrimOnlyWatch`). Restarting X-Plane clears it; reloading the jet doesn't. Details: [AIRCRAFT_PROFILES.md](AIRCRAFT_PROFILES.md), "X-Plane's trim-only altitude hold".
+**Autopilot pitch not working (X-Plane's trim-only altitude hold):** after the SF50 has flown on its autopilot, X-Plane's airliner autopilot (the 737 and MD-82) and the A330's can hold altitude on trim alone until X-Plane restarts: the elevator servo (`sim/joystick/servo_pitch_ratio`) reads 0 and the jet zooms, porpoises or sinks. When one of them is on altitude hold with that servo at exactly 0 for 3 s, Vimaan says "Caution: autopilot pitch isn't working. Watch your altitude, and restart X-Plane." once per altitude hold, and logs `autopilot_trim_only` (`vimaan_nlu/disconnect.py`, `TrimOnlyWatch`). Restarting X-Plane clears it; reloading the jet doesn't. Details: [AIRCRAFT_PROFILES.md](AIRCRAFT_PROFILES.md), "X-Plane's trim-only altitude hold".
 
 **Push-to-talk on a yoke button:** Settings → Joystick → search `vimaan` →
 bind **Vimaan: push to talk** (and optionally **Vimaan: run self test**).
@@ -647,17 +647,18 @@ simulator?" (tick "Don't ask again").
   Steam". `simtest launch` reads that from the log and says so.
 - `simtest launch` keeps the display awake while X-Plane runs. A sleeping
   display, or a window that's off screen, slows X-Plane to a crawl.
-- **The 737 or MD-82 zooms or porpoises on altitude hold (found
-  2026-11-28).** After the SF50 has flown on its autopilot, X-Plane's
-  airliner autopilot (preconfigured type 1: the 737 and MD-82) can hold
-  altitude on trim alone until X-Plane restarts; its elevator servo reads 0.
-  It is X-Plane's state, not Vimaan's, so the runner reports it instead of
-  failing Vimaan for it: after each step it looks for an airliner autopilot
-  on altitude hold with `sim/joystick/servo_pitch_ratio` at exactly 0, twice
-  a second apart, and from then on every failed sim check carries
-  `xplane_state` (`simtest/scenario.py`, `XPLANE_TRIM_ONLY`). A 737 or MD-82
-  run also warns at the start if the SF50's autopilot flew earlier in the
-  same X-Plane session. Restart X-Plane for a clean run; that is why the SF50
+- **The 737 or MD-82 zooms or porpoises, or the A330 sinks, on altitude
+  hold (found 2026-11-28; the A330 2026-12-01).** After the SF50 has flown on
+  its autopilot, X-Plane's airliner autopilot (preconfigured type 1: the 737
+  and MD-82) and the A330's (type 12) can hold altitude on trim alone until
+  X-Plane restarts; the elevator servo reads 0. It is X-Plane's state, not
+  Vimaan's, so the runner reports it instead of failing Vimaan for it: after
+  each step it looks for one of those autopilots on altitude hold with
+  `sim/joystick/servo_pitch_ratio` at exactly 0, twice a second apart, and
+  from then on every failed sim check carries `xplane_state`
+  (`simtest/scenario.py`, `XPLANE_TRIM_ONLY`). A 737, A330 or MD-82 run also
+  warns at the start if the SF50's autopilot flew earlier in the same X-Plane
+  session. Restart X-Plane for a clean run; that is why the SF50
   is last in `all` and `new`.
 
 A said command answers when it's done and its read-backs are checked: what
