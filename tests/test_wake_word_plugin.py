@@ -169,6 +169,22 @@ def test_vimaan_speaking_mutes_it(sim):
     assert len(mute) == 1 and 1.0 < mute[0]["sec"] < 3.0
 
 
+def test_a_new_reply_cuts_off_the_last_so_their_times_dont_add_up(sim):
+    # X-Plane stops what it is saying when given something new (measured
+    # 2026-11-30): after a burst of replies only the last one is being said.
+    _, plugin, _ = sim
+    ready(plugin)
+    plugin.worker.sent.clear()
+    status = "Altitude 8210 feet, heading one five eight, airspeed 167 knots, autopilot off"
+    for _ in range(10):
+        plugin._say(status)
+    plugin._say("Gear down")
+    left = plugin._speaking_until - time.perf_counter()
+    mute = sent(plugin, "wake_mute")
+    assert len(mute) == 11 and 1.0 < mute[-1]["sec"] < 3.0
+    assert 0.0 < left < 3.0
+
+
 def test_its_command_switches_it_off_and_on(sim):
     _, plugin, xp = sim
     xp_begin = test_plugin.make_xp().CommandBegin

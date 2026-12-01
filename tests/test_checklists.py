@@ -156,6 +156,38 @@ def test_the_pace_follows_the_words():
     assert checklists.GAP_SEC < short < long < 8.0
 
 
+@pytest.mark.parametrize(
+    "word, said",
+    [
+        ("feet,", 1),
+        ("N1", 1),
+        ("0", 1),
+        ("12", 1),
+        ("20", 1),
+        ("21", 2),
+        ("100", 2),
+        ("167", 4),
+        ("1000", 2),
+        ("1010", 3),
+        ("6000", 2),
+        ("8210", 5),
+        ("070", 3),
+        ("29.92", 5),
+        ("-500", 3),
+        ("4680.", 5),
+    ],
+)
+def test_a_number_counts_as_the_words_said(word, said):
+    assert checklists.spoken_words(word) == said
+
+
+def test_a_reply_with_numbers_is_given_its_time():
+    # Measured 2026-11-30 in X-Plane: 7.5 s to say, against 6.4 s when its
+    # numbers counted as one word each.
+    reply = "Altitude 8210 feet, heading one five eight, airspeed 167 knots, autopilot off"
+    assert checklists.speaking_sec(reply) - checklists.GAP_SEC >= 7.5
+
+
 def flight(s, steps):
     """Feed (phase, engines running, gear) samples; what was suggested."""
     return [n for n in (s.update(*step) for step in steps) if n is not None]
