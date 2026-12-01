@@ -1184,6 +1184,41 @@ committed; not a gate).
       flaps": "Flaps up or down?"). `model_gate.decide` doesn't model that,
       so the gate counts those as acted. The measuring here counts them as
       refused; the gate is unchanged.
+  - [x] **G.2b Measured swaps in the training data** (approved 2026-11-30):
+    tried, **not adopted**. The tools are kept.
+    - **Split before anything learned from the sets:** the eight Kokoro
+      voices above, and every other ATCOSIM controller in name order (gm1,
+      sm1, sm3, zf1, zf3 set aside; `ATCOSIM_MEASURE`).
+    - **The swap table:** `voice_sets.py swaps` counts, from the other halves
+      only, how each word was heard: 49 words (level → lower 166,
+      flight → fly 144, two → tune 75, to → two 72, confirm → confirmed 57;
+      "level" lost 24% of the time). It's written to
+      `ML/data/measured_swaps.json`.
+    - **Data v21:** `ML/data/add_measured_noise.py` adds those swaps to 20%
+      of v20's clean training rows (14,077 rows) and leaves every other row
+      as it was. A swap is kept only if:
+      - every value is still in the text;
+      - what's left is still the command (`_replaceable`);
+      - it puts in none of the command's own values ("off" for "on") and
+        makes no other command possible. This blocks "flight lower" (a
+        descent) and "fly level" (an altitude), the two largest swaps.
+    - **One run against its twin:** v29-a (v28's recipe, seed 1, data v21)
+      against v28-a (seed 1, data v20), on the set-aside halves:
+
+      | | v28-a | v29-a |
+      | --- | --- | --- |
+      | Controllers (right / refused / wrong) | 446 / 642 / 136 | 443 / 633 / 148 |
+      | Kokoro, clean | 339 / 10 / 3 | 337 / 12 / 3 |
+      | Kokoro, room with noise | 276 / 57 / 19 | 272 / 61 / 19 |
+      | Lone words acted on | 13 | 26 |
+
+      It also got worse on the halves it learned from (65 → 76 wrong on the
+      controllers). It learned to act on more mangled text, the wrong among
+      it. Not trained further, not gated.
+    - **Reading "flight lower" and "fly level" as "flight level"** (a rule,
+      no training): +150 right on the controllers it was measured from,
+      nothing on the set-aside ones. The swaps belong to particular speakers,
+      so the rule isn't recommended.
 - [ ] **G.3 Recipe:** fewer epochs and calibrated confidence, compared on
   dev and on the real-voice measuring sets; gate only the final candidate.
 - [ ] **G.4 More voices:** the owner's new flights (one session held out as a
