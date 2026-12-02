@@ -39,6 +39,21 @@ def test_recent_commands():
     ]
 
 
+def test_what_vimaan_meant_is_kept_for_its_own_commands_only():
+    c = d.CommandTrace()
+    c.add(1.0, "sim/autopilot/servos_toggle", by_vimaan=True, meant="on")
+    c.add(1.5, "sim/autopilot/servos_fdir_off", by_vimaan=False, meant="off")  # not Vimaan's
+    assert c.recent(2.0) == [
+        {
+            "command": "sim/autopilot/servos_toggle",
+            "sec_before": 1.0,
+            "by_vimaan": True,
+            "meant": "on",
+        },
+        {"command": "sim/autopilot/servos_fdir_off", "sec_before": 0.5, "by_vimaan": False},
+    ]
+
+
 def diag(**kw):
     args = {"stick_peak": {}, "commands": [], "has_power": 1, "fail_warn": 0}
     return d.diagnose(**{**args, **kw})
@@ -46,6 +61,8 @@ def diag(**kw):
 
 BUTTON = {"command": "sim/autopilot/servos_fdir_off", "sec_before": 0.5, "by_vimaan": False}
 OURS = {"command": "sim/autopilot/servos_toggle", "sec_before": 0.5, "by_vimaan": True}
+OURS_OFF = {**OURS, "meant": "off"}
+OURS_ON = {**OURS, "meant": "on"}  # "autopilot on": the same toggle
 
 
 @pytest.mark.parametrize(
@@ -54,8 +71,14 @@ OURS = {"command": "sim/autopilot/servos_toggle", "sec_before": 0.5, "by_vimaan"
         ({"reloading": True, "commands": [BUTTON]}, "reload"),
         ({"probe_running": True, "has_power": 0}, "probe"),
         ({"vimaan_turned_off": True, "stick_peak": {"pitch": 0.8}}, "vimaan"),
-        ({"commands": [OURS]}, "vimaan"),
+        ({"commands": [OURS]}, "vimaan"),  # fired without saying what for: as before
+        ({"commands": [OURS_OFF]}, "vimaan"),
         ({"commands": [OURS, BUTTON]}, "command"),  # someone else's too
+        ({"commands": [OURS_ON]}, "unknown"),  # turned on, then it dropped: say so
+        ({"commands": [OURS_ON], "stick_peak": {"pitch": 0.8}}, "stick"),
+        ({"commands": [OURS_ON, BUTTON]}, "command"),
+        ({"commands": [OURS_ON], "overspeed": "335 kt, limit 330"}, "overspeed"),
+        ({"commands": [OURS_ON, OURS_OFF]}, "vimaan"),  # on, then off: Vimaan's off
         ({"has_power": 0, "stick_peak": {"pitch": 0.8}}, "power"),
         ({"fail_warn": 1}, "failure"),
         ({"commands": [BUTTON], "stick_peak": {"pitch": 0.8}}, "command"),
