@@ -113,23 +113,28 @@ class StickTrace:
 
 
 class CommandTrace:
-    """Recent autopilot-off commands, and whether Vimaan fired them."""
+    """Recent autopilot-off commands, whether Vimaan fired them, and what for."""
 
     def __init__(self, keep_sec: float = KEEP_SEC):
         self.keep_sec = keep_sec
-        self._seen: deque[tuple[float, str, bool]] = deque()
+        self._seen: deque[tuple[float, str, bool, str | None]] = deque()
 
-    def add(self, now: float, name: str, by_vimaan: bool) -> None:
-        self._seen.append((now, name, by_vimaan))
+    def add(self, now: float, name: str, by_vimaan: bool, meant: str | None = None) -> None:
+        """``meant``: what Vimaan fired it for, "on" or "off" (a toggle does both)."""
+        self._seen.append((now, name, by_vimaan, meant if by_vimaan else None))
         while self._seen and now - self._seen[0][0] > self.keep_sec:
             self._seen.popleft()
 
     def recent(self, now: float, lookback: float = LOOKBACK_SEC) -> list[dict[str, Any]]:
-        return [
-            {"command": name, "sec_before": round(now - t, 1), "by_vimaan": by_vimaan}
-            for t, name, by_vimaan in self._seen
-            if now - t <= lookback
-        ]
+        out: list[dict[str, Any]] = []
+        for t, name, by_vimaan, meant in self._seen:
+            if now - t > lookback:
+                continue
+            seen = {"command": name, "sec_before": round(now - t, 1), "by_vimaan": by_vimaan}
+            if meant:
+                seen["meant"] = meant
+            out.append(seen)
+        return out
 
 
 def dropped(previous: Mapping[str, Any] | None, state: Mapping[str, Any]) -> bool:
@@ -153,11 +158,15 @@ def diagnose(
     """The most likely cause, what to show, and what to say (None: silent).
 
     ``commands`` are the recent autopilot-off commands (``CommandTrace``);
-    ``vimaan_turned_off`` is true when the pilot asked Vimaan for it;
+    ``vimaan_turned_off`` is true when the pilot asked Vimaan for it. A command
+    Vimaan fired to turn something on is nobody's disconnect: "autopilot on"
+    fires the same toggle as "off", and on 2026-12-01 the A330 at 150 kt
+    dropped its autopilot 3 s after Vimaan turned it on, unannounced;
     ``overspeed`` describes an airspeed or Mach above the aircraft's limit
     ("335 kt, limit 330"), or None."""
     commands = list(commands)
     others = [c for c in commands if not c.get("by_vimaan")]
+    vimaans_off = [c for c in commands if c.get("by_vimaan") and c.get("meant") != "on"]
     moved = {a: v for a, v in stick_peak.items() if abs(v) >= STICK_MOVED}
     detail = []
     if others:
@@ -168,7 +177,7 @@ def diagnose(
         cause = "reload"
     elif probe_running:
         cause = "probe"
-    elif vimaan_turned_off or (any(c.get("by_vimaan") for c in commands) and not others):
+    elif vimaan_turned_off or (vimaans_off and not others):
         cause = "vimaan"
     elif has_power == 0:
         cause = "power"

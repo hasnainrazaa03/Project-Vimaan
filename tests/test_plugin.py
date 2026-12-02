@@ -1473,6 +1473,34 @@ def test_autopilot_off_from_vimaan_is_not_called_out_again(flying):
     assert xp.spoken[before:] == []
     (e,) = events(plugin, "autopilot_disconnect")
     assert e["cause"] == "vimaan" and e["commands"][0]["by_vimaan"] is True
+    assert e["commands"][0]["meant"] == "off"
+
+
+def test_a_drop_right_after_vimaans_autopilot_on_is_called_out(sim, monkeypatch):
+    # 2026-12-01: the A330 at 150 kt dropped its autopilot 1 s after "altitude
+    # hold", 3 s after "autopilot on", and nothing was said: Vimaan fires the
+    # same toggle for "on" as for "off", and its toggle was taken as the cause.
+    module, plugin, xp = sim
+    monkeypatch.setattr(module, "STATE_WATCH_SEC", 0.0)
+    xp.datarefs[SERVOS] = xp.datarefs[AP_ON] = 0
+    plugin._next_state_watch = 0.0
+    plugin._flight_loop()  # the watch sees it off
+
+    def engage(xp):
+        xp.datarefs[SERVOS] = xp.datarefs[AP_ON] = 1
+
+    xp.effects["sim/autopilot/servos_toggle"] = engage
+    assert say(plugin, "autopilot on", "toggle_autopilot", {"state": "on"}) == ["Autopilot 1 on"]
+    plugin._flight_loop()  # on
+    drop(xp)  # nobody touched anything
+    before = len(xp.spoken)
+    plugin._flight_loop()
+    assert xp.spoken[before:] == ["Autopilot disconnected."]
+    (e,) = events(plugin, "autopilot_disconnect")
+    assert e["cause"] == "unknown"
+    assert [(c["command"], c["by_vimaan"], c["meant"]) for c in e["commands"]] == [
+        ("sim/autopilot/servos_toggle", True, "on")
+    ]
 
 
 def test_no_power_and_unknown_causes(flying):

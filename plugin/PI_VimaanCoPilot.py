@@ -764,6 +764,7 @@ class PythonInterface:
         self._hooks: list[Any] = []  # command refs with our watch handler
         self._hooked: set[str] = set()
         self._firing: str | None = None
+        self._firing_meant: str | None = None  # "on"/"off": what Vimaan fired it for
         self._quiet_until = 0.0  # no disconnect callouts until then (reload)
 
         # Safety interlocks (Phase 6B): risky commands must be repeated to confirm.
@@ -1021,7 +1022,10 @@ class PythonInterface:
 
     def _on_off_command(self, cmd_ref, phase, name):
         if phase == xp.CommandBegin:
-            self._off_commands.add(time.perf_counter(), name, by_vimaan=self._firing == name)
+            by_vimaan = self._firing == name
+            self._off_commands.add(
+                time.perf_counter(), name, by_vimaan=by_vimaan, meant=self._firing_meant
+            )
         return 1  # never swallow it: X-Plane and the aircraft still act on it
 
     def _overspeed(self):
@@ -2291,7 +2295,9 @@ class PythonInterface:
         )
         return ok
 
-    def _fire_command(self, command_path):
+    def _fire_command(self, command_path, meant=None):
+        """``meant``: "on" or "off", for the autopilot-off watch (a toggle is
+        both): only a command Vimaan meant as "off" makes a drop its doing."""
         if not command_path:
             return False
         cmd_ref = xp.findCommand(command_path)
@@ -2306,10 +2312,11 @@ class PythonInterface:
             )
             return False
         self._firing = command_path  # our own, to the autopilot-off watch
+        self._firing_meant = meant
         try:
             xp.commandOnce(cmd_ref)
         finally:
-            self._firing = None
+            self._firing = self._firing_meant = None
         self.tel.event("sim_command", cmd=self._current_cmd, command=command_path, ok=True)
         return True
 
@@ -5765,7 +5772,7 @@ class PythonInterface:
                 self._say(f"Cannot read {label} state")
                 return "failed"
             command = binding["toggle"]
-        if not self._fire_command(command):
+        if not self._fire_command(command, meant=desired):
             self._say(f"Cannot {desired} {label}")
             return "failed"
         self._expect(
