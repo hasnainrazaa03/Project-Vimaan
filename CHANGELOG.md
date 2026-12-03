@@ -6,6 +6,9 @@ The format is inspired by Keep a Changelog and this project aims to follow Seman
 
 ## [Unreleased]
 
+### Changed
+- GitHub's "Latest" label stays on the newest code release (v0.2.0 on): `scripts/publish_model.sh` creates model releases with `--latest=false`. `fetch_model.sh` already finds the newest command model by its number, not by the label.
+
 ## [0.2.0] - 2026-12-03
 
 The first code release since v0.1.0 (2026-08-11): everything under this heading

@@ -44,9 +44,9 @@ repository with the models fetched (see the
   git commit).
 - [ ] The training data is licence-clean ([DATA_SOURCES.md](DATA_SOURCES.md)):
   no non-commercial or EULA-gated data, and none of the owner's recordings.
-- [ ] Published as GitHub Releases with `scripts/publish_model.sh`, the question
-  model first and then the command model, so the command model is marked
-  "Latest" ([MODEL_DISTRIBUTION.md](MODEL_DISTRIBUTION.md)).
+- [ ] Published as GitHub Releases with `scripts/publish_model.sh`, with the
+  licence and model card; "Latest" stays on the newest code release
+  ([MODEL_DISTRIBUTION.md](MODEL_DISTRIBUTION.md)).
 - [ ] From a fresh clone, `scripts/fetch_model.sh vN` and
   `scripts/fetch_model.sh qN` work, both with `gh` logged in and without it
   (plain `curl`).
