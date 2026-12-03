@@ -1717,16 +1717,31 @@ def test_the_brakes_come_off_when_the_hold_starts_and_stops():
     assert set(hold.traces) == {"takeoff roll", "rollout"}
 
 
-def test_the_rollout_brakes_on_the_parking_brake_and_steers_with_the_added_brakes():
-    # The added braking held on seven of the nine; the parking brake stops all.
-    hands = flights.new_hands("kingair")
-    steps = flights.landing("kingair", hands)
+def _rollout(aircraft):
+    hands = flights.new_hands(aircraft)
+    steps = flights.landing(aircraft, hands)
     started = []
     hands.steer.start = lambda centreline=True, brake=None: started.append((centreline, brake))
     bridge = type("B", (), {"writes": [], "write": lambda self, r, v: self.writes.append((r, v))})()
     _named(steps, "thrust idle, brakes and rudder (pilot)").pilot(bridge)
+    return started, bridge.writes
+
+
+def test_the_rollout_brakes_on_the_parking_brake_and_steers_with_the_added_brakes():
+    # The added braking held on seven of the nine; the parking brake stops all.
+    started, writes = _rollout("737")
     assert started == [(False, flights.ROLLOUT_BRAKE)]
-    assert (flights.PARK, flights.ROLLOUT_BRAKE) in bridge.writes
+    assert (flights.PARK, flights.ROLLOUT_BRAKE) in writes
+
+
+@pytest.mark.parametrize("aircraft", ["baron", "kingair"])
+def test_the_twins_roll_out_on_a_lighter_parking_brake_and_the_rudder_alone(aircraft):
+    # Under the parking brake at 0.4 and the added brakes the King Air spun
+    # round (177°, 179° from 60 kt); at 0.2 on the rudder alone, 0.4° at worst.
+    started, writes = _rollout(aircraft)
+    assert started == [(False, None)]  # the rudder alone
+    assert (flights.PARK, 0.2) in writes
+    assert flights.PLANES[aircraft].rollout_park < flights.ROLLOUT_BRAKE
 
 
 def test_the_gear_up_hold_waits_for_a_steady_approach():

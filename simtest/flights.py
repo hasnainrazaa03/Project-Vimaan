@@ -161,7 +161,22 @@ class Plane:
     # glideslope (+1,100 fpm, 28 at 172 kt), and dived after it to 10 ft
     # over the runway (2026-11-22).
     configure_early: bool = False
+    # The rollout: the parking brake partly on, and the added brakes steering
+    # left and right on top (``RunwayHold``). The Baron and King Air go off
+    # the runway under that much braking: mini rollouts from 60 kt on the
+    # runner's rudder (2026-12-02), two each, worst heading error: the King
+    # Air 177° and 179° (spun round), the Baron 3°; the parking brake at 0.4
+    # with the rudder alone, 19-20° and 0.8°; at 0.2 with the rudder alone,
+    # 0.3-0.4° and 0.5°, stopped in 15-17 s. Their added brakes don't steer
+    # as toe brakes do: one side alone turned the Baron the right way only
+    # weakly, and the King Air the wrong way (left alone, 80° right in 2.5 s).
+    rollout_park: float = ROLLOUT_BRAKE
+    rollout_brakes_steer: bool = True
 
+
+# The twins' rollout (``Plane.rollout_park``): the parking brake lighter, the
+# rudder alone steering.
+TWIN_ROLLOUT = {"rollout_park": 0.2, "rollout_brakes_steer": False}
 
 PLANES: dict[str, Plane] = {
     "baron": Plane(
@@ -175,6 +190,7 @@ PLANES: dict[str, Plane] = {
         ("flaps down", "flaps full"),
         throttle_from=0.4,
         vs_clean_kt=84,
+        **TWIN_ROLLOUT,
     ),
     "kingair": Plane(
         "BE9L",
@@ -187,6 +203,7 @@ PLANES: dict[str, Plane] = {
         ("flaps down", "flaps full"),
         throttle_from=0.4,
         vs_clean_kt=100,
+        **TWIN_ROLLOUT,
     ),
     "737": Plane(
         "B738",
@@ -1058,7 +1075,7 @@ def landing(aircraft: str, hands: Hands) -> list[Step]:
         Step("touchdown", sim=(equals("on the ground", ON_GROUND, 1, within_sec=40),)),
         Step(
             "thrust idle, brakes and rudder (pilot)",
-            pilot=_do("idle, brakes and rudder", lambda br: _idle_and_brake(hands, br)),
+            pilot=_do("idle, brakes and rudder", lambda br: _idle_and_brake(hands, br, p)),
         ),
         Step("autopilot off", say="autopilot off", outcomes=DONE_OR_SET),
         Step("rollout", sim=(phase_is("rollout", within_sec=10),)),
@@ -1077,13 +1094,13 @@ def _idle(hands: Hands, bridge: Any) -> None:
     bridge.write(THROTTLE, 0.0)
 
 
-def _idle_and_brake(hands: Hands, bridge: Any) -> None:
+def _idle_and_brake(hands: Hands, bridge: Any, p: Plane) -> None:
     _idle(hands, bridge)
     # The parking brake partly on stops it (on every aircraft); the runway's
     # heading is held with the rudder and, where X-Plane keeps them, the
     # brakes left and right on top (fully on once stopped).
-    bridge.write(PARK, ROLLOUT_BRAKE)
-    hands.steer.start(centreline=False, brake=ROLLOUT_BRAKE)
+    bridge.write(PARK, p.rollout_park)
+    hands.steer.start(centreline=False, brake=p.rollout_park if p.rollout_brakes_steer else None)
 
 
 def go_around(aircraft: str, hands: Hands) -> list[Step]:
