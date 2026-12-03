@@ -13,8 +13,9 @@
 # The archive is packed from a copy whose train_manifest.json has its local
 # paths made relative to the repo: the trainer records absolute paths, with the
 # machine's user name in them, and the release is public. The model files are
-# packed unchanged. Publish a question model (qN) before its command model (vN),
-# so the command model is the release marked "Latest".
+# packed unchanged. A model release never takes GitHub's "Latest" label: that is
+# the newest code release (v0.2.0 on). fetch_model.sh finds the newest command
+# model by its number, not by the label.
 #
 # The models are released under Apache 2.0, as distilbert-base-uncased (their
 # base) is: the archive gets LICENSE (LICENSE-MODELS) and MODEL_CARD.md, and
@@ -63,9 +64,10 @@ if gh release view "$TAG" >/dev/null 2>&1; then
 else
   echo "Creating release $TAG."
   if [ -n "$NOTES" ]; then
-    gh release create "$TAG" "$ARCHIVE" --title "Vimaan $KIND $VERSION" --notes-file "$NOTES"
+    gh release create "$TAG" "$ARCHIVE" --title "Vimaan $KIND $VERSION" --notes-file "$NOTES" \
+      --latest=false
   else
-    gh release create "$TAG" "$ARCHIVE" --title "Vimaan $KIND $VERSION" \
+    gh release create "$TAG" "$ARCHIVE" --title "Vimaan $KIND $VERSION" --latest=false \
       --notes "Vimaan's $KIND ($VERSION). Install with: scripts/fetch_model.sh $VERSION"
   fi
 fi

@@ -157,8 +157,8 @@ Only a model that passed its gate (`scripts/model_gate.py`, or
 `scripts/question_gate.py` for a question model) is published.
 
 ```bash
-scripts/publish_model.sh q2 notes-q2.md     # the question model first
-scripts/publish_model.sh v28 notes-v28.md   # then the command model, so it is "Latest"
+scripts/publish_model.sh q2 notes-q2.md     # the question model
+scripts/publish_model.sh v28 notes-v28.md   # the command model ("Latest" stays on the code release)
 ```
 
 `publish_model.sh` makes local paths in `train_manifest.json` repo-relative,

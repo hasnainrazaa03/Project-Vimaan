@@ -16,7 +16,7 @@ and a status report).
 
 | Release tag | Model | Notes |
 | --- | --- | --- |
-| `model-v28` | command model v28: 40 intents, including `None` | the shipped one; marked "Latest" |
+| `model-v28` | command model v28: 40 intents, including `None` | the shipped one |
 | `model-q2` | question model q2: 13 intents, including `None`; answers, never acts | the shipped one; runs beside v28 |
 | `model-v11` | command model v11 | older |
 | `model-v10` | command model v10 | older |
@@ -82,13 +82,14 @@ files beside the unchanged archives.
 ## Publish a model (maintainers)
 
 Publish only a model that passed its gate (`scripts/model_gate.py`, or
-`scripts/question_gate.py` for a question model). Publish the question model
-first: GitHub marks the most recently created release "Latest", and that should
-be the command model.
+`scripts/question_gate.py` for a question model). GitHub's "Latest" label
+stays on the newest code release (`v0.2.0` on): model releases are created
+with `--latest=false`, and `fetch_model.sh` finds the newest command model by
+its number.
 
 ```bash
 scripts/publish_model.sh q2 notes-q2.md     # model-q2
-scripts/publish_model.sh v28 notes-v28.md   # model-v28, now "Latest"
+scripts/publish_model.sh v28 notes-v28.md   # model-v28
 ```
 
 It needs `gh` (logged in, with rights to create releases), `tar` and
