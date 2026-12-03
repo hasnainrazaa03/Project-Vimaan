@@ -15,6 +15,10 @@
 # machine's user name in them, and the release is public. The model files are
 # packed unchanged. Publish a question model (qN) before its command model (vN),
 # so the command model is the release marked "Latest".
+#
+# The models are released under Apache 2.0, as distilbert-base-uncased (their
+# base) is: the archive gets LICENSE (LICENSE-MODELS) and MODEL_CARD.md, and
+# scripts/model_docs.py adds both to the release and its notes.
 set -euo pipefail
 
 VERSION="${1:?usage: publish_model.sh <version, e.g. v28> [notes.md]}"
@@ -36,6 +40,8 @@ ARCHIVE="$TMP/vimaan-nlu-$VERSION.tar.gz"
 
 echo "Packing $MODEL_DIR"
 cp -Rp "$MODEL_DIR" "$TMP/$VERSION"
+cp "$REPO_ROOT/LICENSE-MODELS" "$TMP/$VERSION/LICENSE"
+python3 "$REPO_ROOT/scripts/model_docs.py" card "$VERSION" -o "$TMP/$VERSION/MODEL_CARD.md"
 if [ -f "$TMP/$VERSION/train_manifest.json" ]; then
   python3 - "$TMP/$VERSION/train_manifest.json" "$REPO_ROOT/" <<'EOF'
 import sys
@@ -63,4 +69,5 @@ else
       --notes "Vimaan's $KIND ($VERSION). Install with: scripts/fetch_model.sh $VERSION"
   fi
 fi
+python3 "$REPO_ROOT/scripts/model_docs.py" upload "$VERSION"
 echo "Done: $TAG"

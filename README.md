@@ -53,7 +53,7 @@ The repo holds everything:
 
 ## Quick start (from a fresh clone)
 
-You need **X-Plane 12**, a microphone and **Python 3.11+**. The model download uses the [GitHub CLI](https://cli.github.com/) (`gh`) if it's installed and logged in, and plain `curl` otherwise.
+You need **X-Plane 12**, a microphone and **Python 3.11 or newer** for the tools (CI runs 3.11 and 3.12; a fresh clone also passed on 3.14). The plugin itself runs on XPPython3's own Python. The model download uses the [GitHub CLI](https://cli.github.com/) (`gh`) if it's installed and logged in, and plain `curl` otherwise.
 
 ```bash
 git clone https://github.com/hasnainrazaa03/Project-Vimaan.git
@@ -209,7 +209,7 @@ Project-Vimaan/
 ├── scripts/                     ← install_plugin.py, fetch/publish models, model and
 │                                  question gates, grammar builder, log report, …
 ├── simtest/                     ← automated scenarios flown in the sim through the test bridge
-├── dashboard/                   ← web dashboard: flights, logs, training (python -m dashboard)
+├── dashboard/                   ← web dashboard: flights, logs, training (pip install -r requirements-dashboard.txt; python -m dashboard)
 ├── tests/                       ← pytest suite (≈3,850 tests; runs without X-Plane)
 ├── docs/                        ← design, commands, profiles, testing, plan (see below)
 └── planning/, scratch/          ← working notes (both gitignored, not in a clone)
@@ -254,7 +254,7 @@ Watch a run live: `python ML/training_monitor.py` (http://localhost:8788), or th
 
 ## Testing
 
-- **Unit tests** (no X-Plane needed): `pytest`. CI runs them with `ruff` and `mypy` on every PR.
+- **Unit tests** (no X-Plane needed): `pip install -r requirements-dev.txt`, then `pytest`. CI runs them with `ruff` and `mypy` on every PR.
 - **In the sim:** `simtest` drives Vimaan and the sim through a test bridge, speaking with generated voices (macOS `say`) and checking the sim after each step:
 
   ```bash
@@ -335,13 +335,15 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) for branch strategy, commit conventions (
 
 ## License and third-party models
 
-Released under the [MIT License](LICENSE) © 2026 Hasnain Raza, Aryan Shukla, Vyom Shukla.
+The code is released under the [MIT License](LICENSE) © 2026 Hasnain Raza, Aryan Shukla, Vyom Shukla.
+
+**Vimaan's models** (the GitHub Releases `model-v28`, `model-q2` and earlier) are released under the [Apache License 2.0](LICENSE-MODELS). Each is a modified version of **DistilBERT** `distilbert-base-uncased` (Hugging Face, Apache 2.0): fine-tuned, with intent and slot-tagging heads added, on Vimaan's generated training data. Each release carries the licence and a model card ([docs/MODEL_DISTRIBUTION.md](docs/MODEL_DISTRIBUTION.md#licence)).
 
 Downloaded separately and not part of this repository:
 
 - **Vosk** `vosk-model-small-en-us-0.15` (offline speech recognition): Apache 2.0, Alpha Cephei.
 - **Silero VAD** 6.3 (the wake word's speech detector; only its model file is used): MIT, Silero Team. Its licence is shipped beside the model.
-- **DistilBERT** `distilbert-base-uncased` (the base of Vimaan's models): Apache 2.0, Hugging Face.
+- **DistilBERT** `distilbert-base-uncased` (the base of Vimaan's models, fetched by the trainer): Apache 2.0, Hugging Face.
 
 > Project Vimaan is for **flight simulation only**. It is not certified avionics and must never be used for real-world flight operations.
 
