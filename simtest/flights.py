@@ -76,6 +76,8 @@ AGL_M = "sim/flightmodel/position/y_agl"
 ON_GROUND = "sim/flightmodel/failures/onground_any"
 RUDDER = "sim/joystick/yoke_heading_ratio"  # the pedals: + is right
 PSI = "sim/flightmodel/position/psi"  # true heading
+GROUNDSPEED = "sim/flightmodel/position/groundspeed"  # m/s
+MPS_TO_KT = 1.943844
 LAT = "sim/flightmodel/position/latitude"
 LON = "sim/flightmodel/position/longitude"
 RUNWAY_TRUE_DEG = 118.8  # KPDX 10R as X-Plane lines an aircraft up on it (measured)
@@ -453,6 +455,11 @@ class RunwayHold:
         self.worst_deg: float | None = None  # farthest off the heading, on the ground
         self.heading = RUNWAY_TRUE_DEG
         self.brake: float | None = None  # the brakes' share, steering with them
+        # Every tick of each roll ("takeoff roll", "rollout"), for the report:
+        # a swing off the runway shows when, how fast and with what on the pedals.
+        self.traces: dict[str, list[dict[str, float]]] = {}
+        self._trace: list[dict[str, float]] = []
+        self._t0 = 0.0
         self._origin: tuple[float, float] | None = None
         self._ids: dict[str, int] = {}
         self._airborne_since: float | None = None
@@ -462,7 +469,7 @@ class RunwayHold:
     def start(self, centreline: bool = True, brake: float | None = None) -> None:
         self.stop()
         self.brake = brake
-        names = (PSI, LAT, LON, ON_GROUND, RUDDER, LEFT_BRAKE, RIGHT_BRAKE)
+        names = (PSI, LAT, LON, ON_GROUND, RUDDER, LEFT_BRAKE, RIGHT_BRAKE, GROUNDSPEED)
         self._ids = {n: self.lookup(n) for n in names}
         # The added brakes stay as written: a runner stopped mid-rollout
         # (killed, no stop()) would leave them on for the next takeoff.
@@ -470,6 +477,8 @@ class RunwayHold:
         self.write(self._ids[RIGHT_BRAKE], 0.0)
         self.worst_m = self.worst_deg = None
         self._airborne_since = None
+        self._trace = self.traces["takeoff roll" if centreline else "rollout"] = []
+        self._t0 = time.monotonic()
         if centreline:
             self.heading = float(self.read(self._ids[PSI]))
             self._origin = (float(self.read(self._ids[LAT])), float(self.read(self._ids[LON])))
@@ -541,12 +550,43 @@ class RunwayHold:
             max(-1.0, min(1.0, -self.gain * (off_deg + self.metres_as_degrees * off_m))), 3
         )
         self.write(self._ids[RUDDER], rudder)
+        left = right = None
         if self.brake and on_ground:
             # Right of the heading: more left brake, less right.
             diff = self.brake_gain * off_deg
-            self.write(self._ids[LEFT_BRAKE], round(max(0.0, min(1.0, self.brake + diff)), 3))
-            self.write(self._ids[RIGHT_BRAKE], round(max(0.0, min(1.0, self.brake - diff)), 3))
+            left = round(max(0.0, min(1.0, self.brake + diff)), 3)
+            right = round(max(0.0, min(1.0, self.brake - diff)), 3)
+            self.write(self._ids[LEFT_BRAKE], left)
+            self.write(self._ids[RIGHT_BRAKE], right)
+        self._record(now, on_ground, off_deg, off_m, rudder, left, right)
         return rudder
+
+    def _record(
+        self,
+        now: float,
+        on_ground: bool,
+        off_deg: float,
+        off_m: float,
+        rudder: float,
+        left: float | None,
+        right: float | None,
+    ) -> None:
+        try:
+            kt = float(self.read(self._ids[GROUNDSPEED])) * MPS_TO_KT
+        except Exception:  # noqa: BLE001 - a trace, not the steering
+            kt = None
+        row: dict[str, Any] = {
+            "t": round(now - self._t0, 1),
+            "kt": None if kt is None else round(kt, 1),
+            "ground": int(on_ground),
+            "off_deg": round(off_deg, 1),
+            "rudder": rudder,
+        }
+        if self._origin is not None:
+            row["off_m"] = round(off_m, 1)
+        if left is not None:
+            row["brakes"] = [left, right]
+        self._trace.append(row)
 
 
 @dataclass

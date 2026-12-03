@@ -104,6 +104,85 @@ def test_the_runner_says_a_wake_step_on_the_open_mic(monkeypatch, tmp_path):
     assert [Path(p).name for p in played] == ["gen.wav", "007.wav", "gen.wav", "gen.wav"]
 
 
+class Hearings(HearBridge):
+    """Answers in turn: the first hearing, then the second."""
+
+    def __init__(self, *answers):
+        super().__init__({})
+        self.answers = list(answers)
+
+    def hear_wav(self, wav):
+        self.heard.append(Path(wav).name)
+        return dict(self.answers.pop(0))
+
+
+HEADING = scenario.Step(
+    "after a pause: heading 180",
+    say="hey copilot ... heading one eight zero",
+    wake=True,
+    outcomes=("executed",),
+)
+H_ZERO = {
+    "ok": True,
+    "heard": "heading one h zero",
+    "intent": "set_autopilot_heading",
+    "outcome": "rejected",
+    "replies": ["Say the heading as three digits"],
+}
+RIGHT = {
+    "ok": True,
+    "heard": "heading one eight zero",
+    "intent": "set_autopilot_heading",
+    "outcome": "executed",
+    "replies": ["Heading one eight zero"],
+}
+
+
+def _quiet_voice(monkeypatch, tmp_path):
+    monkeypatch.setattr(scenario.voice_mod, "synthesize", lambda text, v: tmp_path / "gen.wav")
+    monkeypatch.setattr(scenario.voice_mod, "wake_lead", lambda p: p)
+
+
+def test_a_word_heard_as_another_and_refused_is_said_again_once(monkeypatch, tmp_path):
+    # The generated voice's "eight" heard "h" after a pause (9 of ~80 wake runs).
+    _quiet_voice(monkeypatch, tmp_path)
+    bridge = Hearings(H_ZERO, RIGHT)
+    r = scenario.Runner(bridge, voice=None, log=lambda _: None).run_step(HEADING)
+    assert len(bridge.heard) == 2 and r["ok"]
+    # Scored on the first hearing; the second is kept.
+    assert r["heard"] == "heading one h zero" and r["understood_ok"] is False
+    assert r["misheard"]["outcome"] == "rejected"
+    assert r["said_again"] == {
+        "heard": "heading one eight zero",
+        "heard_ok": True,
+        "understood_ok": True,
+    }
+    assert "said again: heard “heading one eight zero”" in scenario.line(r)
+
+
+def test_said_again_and_misheard_again_fails(monkeypatch, tmp_path):
+    _quiet_voice(monkeypatch, tmp_path)
+    bridge = Hearings(H_ZERO, H_ZERO)
+    r = scenario.Runner(bridge, voice=None, log=lambda _: None).run_step(HEADING)
+    assert len(bridge.heard) == 2 and not r["ok"]
+
+
+@pytest.mark.parametrize(
+    "first",
+    [
+        {**H_ZERO, "heard": "zero"},  # words lost: the wake path's, the test's point
+        {**H_ZERO, "woke": False, "outcome": "no_wake"},  # the wake word missed
+        {**H_ZERO, "heard": "heading one one zero", "outcome": "executed"},  # acted on
+        {**H_ZERO, "heard": "heading two h zero", "outcome": "safety_hold"},  # a repeat confirms
+    ],
+)
+def test_nothing_else_is_said_again(monkeypatch, tmp_path, first):
+    _quiet_voice(monkeypatch, tmp_path)
+    bridge = Hearings(first, RIGHT)
+    scenario.Runner(bridge, voice=None, log=lambda _: None).run_step(HEADING)
+    assert len(bridge.heard) == 1
+
+
 def test_a_wake_sound_gets_quiet_before_it_and_the_recording_is_kept(tmp_path):
     from simtest import voice
 
