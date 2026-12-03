@@ -30,6 +30,9 @@ PITOT_SAY = "probe heat on"
 PITOT_OFF_SAY = "probe heat off"
 # Two of four generated voices hear "prop heat" as "probe heat" (the pitot
 # heat), "propeller" never. "prop" is left to the owner's voice check too.
+# The jets' "no prop heat" refusal says it too: said "prop heat on", the
+# test voice was heard "probe heat on" on every A330 run since 2026-11-14,
+# and the A330's pitot heat went from auto to on (the full sweep, 2026-12-01).
 PROP_SAY = {"on": "propeller heat on", "off": "propeller heat off"}
 EL = "sim/cockpit2/electrical/"
 # Most Tier 3 settings take a few frames (steps wait for each switch).
@@ -280,7 +283,7 @@ def _anti_ice(aircraft: str) -> list[Step]:
                     for n in (1, 2)
                 ),
             ),
-            _refused("no prop heat", "prop heat on", "no prop"),
+            _refused("no prop heat", PROP_SAY["on"], "no prop"),
         ]
     if aircraft == "737":
         probes = (B738 + "capt_probes_pos", B738 + "fo_probes_pos")
@@ -329,7 +332,7 @@ def _anti_ice(aircraft: str) -> list[Step]:
                     for i in (0, 1)
                 ),
             ),
-            _refused("no prop heat", "prop heat on", "no prop"),
+            _refused("no prop heat", PROP_SAY["on"], "no prop"),
         ]
     if aircraft in ("citx", "md82"):
         return _jet_anti_ice(aircraft)
@@ -436,7 +439,7 @@ def _jet_anti_ice(aircraft: str) -> list[Step]:
         _set("window heat on", "window heat on", *window),
         *_on_off_pair("wing anti ice", "wing anti ice", *wing),
         *_on_off_pair("engine anti ice", "engine anti ice", *engines),
-        _refused("no prop heat", "prop heat on", "no prop"),
+        _refused("no prop heat", PROP_SAY["on"], "no prop"),
     ]
 
 
@@ -451,7 +454,7 @@ def _single_anti_ice(aircraft: str) -> list[Step]:
             _refused("no window heat", "window heat on", "no window heat"),
             _refused("no wing anti ice", "wing anti ice on", "no wing anti"),
             _refused("no engine anti ice", "engine anti ice on", "no engine anti"),
-            _refused("no prop heat", "prop heat on", "no prop"),
+            _refused("no prop heat", PROP_SAY["on"], "no prop"),
         ]
     out.append(
         _set("window heat on", "window heat on", _is("window heat", ICE + "ice_window_heat_on", 1))
@@ -464,7 +467,7 @@ def _single_anti_ice(aircraft: str) -> list[Step]:
                 ("ice protection", "laminar/sr22/switch/ice_protect"),
             ),
             _refused("no engine anti ice", "engine anti ice on", "no engine anti"),
-            _refused("no prop heat", "prop heat on", "no prop"),
+            _refused("no prop heat", PROP_SAY["on"], "no prop"),
         ]
     return out + [  # SF50
         *_on_off_pair("wing anti ice", "wing anti ice", ("wing heat", ICE + "ice_surfce_heat_on")),
@@ -473,7 +476,7 @@ def _single_anti_ice(aircraft: str) -> list[Step]:
             "engine anti ice",
             ("engine inlet heat", ICE + "ice_inlet_heat_on_per_engine[0]"),
         ),
-        _refused("no prop heat", "prop heat on", "no prop"),
+        _refused("no prop heat", PROP_SAY["on"], "no prop"),
     ]
 
 

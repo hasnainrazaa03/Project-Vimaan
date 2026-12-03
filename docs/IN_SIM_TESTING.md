@@ -500,7 +500,14 @@ What flying them added to the runner:
   toe brakes follow the pedals every frame): at full rudder below about
   50 kt the King Air swung 19° and the SR22 (a castering nosewheel) 15°.
   X-Plane keeps the added braking on seven of the nine; on the C172, SR22
-  and SF50 it is reset, and the rudder steers alone there.
+  and SF50 it is reset, and the rudder steers alone there. The Baron and
+  King Air are the exception (2026-12-02): under the parking brake at 0.4
+  and the added brakes they went off the runway (from 60 kt the King Air
+  spun round, twice), and their added brakes don't steer as toe brakes do.
+  They roll out on the parking brake at 0.2 with the rudder alone
+  (`Plane.rollout_park`): 0.5° at worst from 60 kt, and in six landings
+  0.3° (Baron) and 5.3° (King Air). Each roll's steering is kept tick by
+  tick in the report (`steering`), so a swing shows when and with what.
   Checks: the takeoff roll within 15 m of the centreline (worst 9.6 m, the
   C172), the rollout within 10° of the heading.
 - **Climb rates each aircraft can hold:** C172 500 fpm, SR22 700, SF50 1,000,
@@ -596,7 +603,11 @@ Each step is heard on the open microphone, as the wake word listens: the
 bridge's `hear` hands the plugin a WAV, and its worker feeds it to the wake
 word's spotter. A wake taken answers as a `say` does; nothing woken answers
 `"woke": false` (the step's outcome `no_wake`). It is never pressed on the
-talk key and never redone as text: hearing it is the test. Every wake step's
+talk key and never redone as text: hearing it is the test. A word heard as
+another that Vimaan refuses, asking for it again ("heading one eight zero"
+heard "heading one h zero", "h" being for "q n h"), is said again once by
+voice, wake word and all, as a pilot would; it still counts as misheard. A
+word lost, a wake word missed, an action or a hold is never said again. Every wake step's
 sound gets 3 s of quiet before it (`simtest.voice.wake_lead`, #127): the wake
 word measures its background in the 3 s before the phrase, and without the
 quiet a built-in microphone hearing X-Plane through the speakers made that

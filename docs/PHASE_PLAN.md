@@ -2079,7 +2079,9 @@ On 2026-11-29 the owner asked for the rest to be closed one by one:
     rudder. It uses the plugin braking added to the pilot's (`l_brake_add`,
     `r_brake_add`): X-Plane resets the toe-brake ratios every frame. The
     added braking is reset on the C172, SR22 and SF50 too, so the parking
-    brake at 0.4 still does the stopping.
+    brake at 0.4 still does the stopping. Measured again on 2026-12-02
+    (#148): that braking sent the Baron and King Air off the runway, so the
+    twins now roll out on the parking brake at 0.2 with the rudder alone.
   - **SF50:** it porpoised after full flaps, its phase reading a climb at the
     peaks. "Gear up on approach" is now said only after 10 s descending in
     the approach phase (`SimCheck.steady_sec`).
@@ -2119,6 +2121,27 @@ On 2026-11-29 the owner asked for the rest to be closed one by one:
     installed and checked in the sim: no warning on a healthy A330, one
     after the SF50's wake run (see
     [AIRCRAFT_PROFILES.md](AIRCRAFT_PROFILES.md), "The A330 too").
+- **Test-tool fixes after the sweep** (#148, 2026-12-02):
+  - **"No prop heat" on the jets** now says "propeller heat on", as the
+    other prop-heat steps already did: "prop heat on" in the test voice was
+    heard "probe heat on" on every A330 run. A330 tier 3: 36/36.
+  - **A wake command heard with a word swapped and refused** ("heading one h
+    zero") is said again once, by voice. King Air wake: 15/15 twice; the
+    third run missed the wake-word-alone step: a breath after a bare "hey
+    copilot" was heard as "south" and Vimaan said "Please repeat that"
+    (5 earlier runs heard a word there too, but stayed silent). Left as it
+    is: that step wants nothing said.
+  - **The twins' rollout:** traced tick by tick, every Baron and King Air
+    rollout drifted away from the side being braked, passes included, and
+    faster as the braking grew. Measured on the runway: their added brakes
+    don't steer as toe brakes do (one side alone turned the King Air the
+    wrong way, 80° in 2.5 s), and that much braking makes both unstable.
+    Mini rollouts from 60 kt, worst heading error, two each: the old setup,
+    King Air 177° and 179°, Baron 3°; the parking brake at 0.2 with the
+    rudder alone, 0.3-0.4° and 0.5°. Six landings with it: every rollout
+    within limits, Baron 0.3° ×3, King Air 5.3° and 5.0°. The sixth landing,
+    a King Air, crashed before the rollout: it came through the last 100 ft
+    at 1,850 fpm (once in 33 twin landings on record; not this change's).
 - **How X-Plane speaks** (#135): measured with the built-in microphone's
   loudness (no audio kept), with the 737 paused.
 

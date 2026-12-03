@@ -1672,6 +1672,32 @@ def test_the_rollout_steers_with_the_toe_brakes_too():
     assert [w for w in writes if w[0] != flights.RUDDER] == []
 
 
+def test_each_tick_on_the_runway_is_kept_for_the_report():
+    # A swing off the runway shows when, how fast and with what on the pedals.
+    values = {
+        flights.PSI: 123.8,
+        flights.LAT: 0.0,
+        flights.LON: 0.0,
+        flights.ON_GROUND: 1,
+        flights.GROUNDSPEED: 30.0,
+    }
+    hold, _ = _feet(values, origin=None)
+    hold._ids[flights.GROUNDSPEED] = flights.GROUNDSPEED
+    hold.brake = 0.4
+    hold.tick(0.0)
+    (row,) = hold._trace
+    assert row == {
+        "t": row["t"],
+        "kt": 58.3,
+        "ground": 1,
+        "off_deg": 5.0,
+        "rudder": -0.5,
+        "brakes": [0.6, 0.2],
+    }
+    del values[flights.GROUNDSPEED]  # not read: the steering goes on
+    assert hold.tick(0.1) is not None and hold._trace[-1]["kt"] is None
+
+
 def test_the_brakes_come_off_when_the_hold_starts_and_stops():
     # The added brakes stay as written: cleared at every start (a runner
     # killed mid-rollout left them on) and at every stop.
@@ -1686,18 +1712,36 @@ def test_the_brakes_come_off_when_the_hold_starts_and_stops():
     hold.start(centreline=True)
     assert writes[:2] == [(flights.LEFT_BRAKE, 0.0), (flights.RIGHT_BRAKE, 0.0)]
     assert hold.brake is None
+    assert hold.traces == {"takeoff roll": []}  # one trace per roll, named
+    hold.start(centreline=False)
+    assert set(hold.traces) == {"takeoff roll", "rollout"}
 
 
-def test_the_rollout_brakes_on_the_parking_brake_and_steers_with_the_added_brakes():
-    # The added braking held on seven of the nine; the parking brake stops all.
-    hands = flights.new_hands("kingair")
-    steps = flights.landing("kingair", hands)
+def _rollout(aircraft):
+    hands = flights.new_hands(aircraft)
+    steps = flights.landing(aircraft, hands)
     started = []
     hands.steer.start = lambda centreline=True, brake=None: started.append((centreline, brake))
     bridge = type("B", (), {"writes": [], "write": lambda self, r, v: self.writes.append((r, v))})()
     _named(steps, "thrust idle, brakes and rudder (pilot)").pilot(bridge)
+    return started, bridge.writes
+
+
+def test_the_rollout_brakes_on_the_parking_brake_and_steers_with_the_added_brakes():
+    # The added braking held on seven of the nine; the parking brake stops all.
+    started, writes = _rollout("737")
     assert started == [(False, flights.ROLLOUT_BRAKE)]
-    assert (flights.PARK, flights.ROLLOUT_BRAKE) in bridge.writes
+    assert (flights.PARK, flights.ROLLOUT_BRAKE) in writes
+
+
+@pytest.mark.parametrize("aircraft", ["baron", "kingair"])
+def test_the_twins_roll_out_on_a_lighter_parking_brake_and_the_rudder_alone(aircraft):
+    # Under the parking brake at 0.4 and the added brakes the King Air spun
+    # round (177°, 179° from 60 kt); at 0.2 on the rudder alone, 0.4° at worst.
+    started, writes = _rollout(aircraft)
+    assert started == [(False, None)]  # the rudder alone
+    assert (flights.PARK, 0.2) in writes
+    assert flights.PLANES[aircraft].rollout_park < flights.ROLLOUT_BRAKE
 
 
 def test_the_gear_up_hold_waits_for_a_steady_approach():

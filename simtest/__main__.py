@@ -409,6 +409,8 @@ def _run(args: argparse.Namespace) -> int:
                 "flap_limits": limits,
                 "summary": total,
                 "xplane_state": runner.xplane_state,
+                # The rudder and brakes on the runway, tick by tick (flights).
+                **({"steering": hands.steer.traces} if flight and hands.steer.traces else {}),
                 "steps": results,
             },
         )

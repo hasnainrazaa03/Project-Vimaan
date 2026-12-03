@@ -516,7 +516,36 @@ class Runner:
     def _hear(self, phrase: str, r: dict[str, Any]) -> dict[str, Any]:
         """``phrase`` heard on the open mic (the wake word). A wake taken
         answers as a say; nothing woken has the outcome "no_wake". What was
-        heard is scored against the command alone (the phrase taken off)."""
+        heard is scored against the command alone (the phrase taken off).
+
+        A word heard as another (as many words heard as said) that Vimaan
+        refused, asking for it again, is said again once, wake word and all,
+        as a pilot asked "Say the heading as three digits" would: the generated
+        voice's "heading one eight zero" after a pause was heard "heading one h
+        zero" ("h" is for "q n h") in 9 of about 80 wake runs to 2026-12-01. A
+        word lost, a wake word missed, an action or a hold waiting for a repeat
+        (saying it again could confirm it) is the wake path's, and stays."""
+        said = self._hear_once(phrase, r)
+        command = wake_command(phrase)
+        heard = said.get("heard") or ""
+        if (
+            command
+            and r.get("understood_ok") is False
+            and said.get("woke") is not False
+            and len(heard.split()) == len(command.split())
+            and said.get("outcome") == "rejected"
+        ):
+            r["misheard"] = {
+                k: said.get(k) for k in ("heard", "intent", "slots", "outcome", "replies")
+            }
+            first = {k: r.get(k) for k in ("heard", "heard_ok", "understood_ok")}
+            said = self._hear_once(phrase, r)
+            r["said_again"] = {k: r.get(k) for k in ("heard", "heard_ok", "understood_ok")}
+            # Scored on the first hearing, as a phrase redone as text is.
+            r.update(first)
+        return said
+
+    def _hear_once(self, phrase: str, r: dict[str, Any]) -> dict[str, Any]:
         wav: Path | str | None = None
         if self.recordings is not None:
             wav = self.recordings.get(phrase)
@@ -784,7 +813,10 @@ def line(r: dict[str, Any]) -> str:
     if r.get("acted_as_heard"):
         heard = f"  [misunderstood “{r.get('heard')}”, acted on as heard]"
     elif r.get("understood_ok") is False:
-        redone = "" if r.get("wake_step") else ", redone as text"
+        if r.get("said_again"):
+            redone = f", said again: heard “{r['said_again'].get('heard')}”"
+        else:
+            redone = "" if r.get("wake_step") else ", redone as text"
         heard = f"  [misunderstood “{r.get('heard')}”{redone}]"
     elif r.get("heard_ok") is False:
         heard = f"  [heard “{r.get('heard')}”, same meaning]"
