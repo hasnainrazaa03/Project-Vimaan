@@ -2142,6 +2142,22 @@ On 2026-11-29 the owner asked for the rest to be closed one by one:
     within limits, Baron 0.3° ×3, King Air 5.3° and 5.0°. The sixth landing,
     a King Air, crashed before the rollout: it came through the last 100 ft
     at 1,850 fpm (once in 33 twin landings on record; not this change's).
+- **Release pass for v0.2.0** (#149, 2026-12-03). The repository was already
+  public, with v0.1.0 (2026-08-11) its last code release.
+  - **The README's quick start, word for word, in a fresh clone** (Python 3.14,
+    the newest on the Mac): every step worked, and the install, into a stand-in
+    X-Plane folder, matched the installed plugin and models file for file (the
+    published model metadata has local paths taken out). Tests: 3,949 passed,
+    once `requirements-dev.txt` was installed, which no doc said to do; now the
+    README and CONTRIBUTING do.
+  - **Audit:** no personal paths, email addresses or secrets in the files or
+    in any of the 554 commits; nothing binary in git (the overlay's font is
+    X-Plane's own). Python dependencies: no copyleft at runtime (num2words,
+    LGPL, only builds training data).
+  - **The models' licence** (owner, 2026-12-03): Apache 2.0, as DistilBERT,
+    their base, is. The model releases had no licence or attribution; each now
+    has the licence and a model card (`scripts/model_docs.py`), the published
+    ones as extra files beside their unchanged archives.
 - **How X-Plane speaks** (#135): measured with the built-in microphone's
   loudness (no audio kept), with the 737 paused.
 

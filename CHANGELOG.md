@@ -6,6 +6,15 @@ The format is inspired by Keep a Changelog and this project aims to follow Seman
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-03
+
+The first code release since v0.1.0 (2026-08-11): everything under this heading
+and under "2026-11-29" below. Shipped models: command model **v28** and question
+model **q2** (GitHub Releases `model-v28`, `model-q2`), now under Apache 2.0.
+Checked before release: a full sweep in the sim, every scenario on all nine
+aircraft (103 of 108 runs, none of the failures Vimaan's), and the README's quick
+start followed word for word in a fresh clone (3,949 tests passed).
+
 ### Fixed
 - Test tool (`simtest`): the twins' landing rollout stays straight. Every Baron and King Air rollout drifted away from the side being braked, and measured on the runway their added brakes don't steer as toe brakes do, while that much braking makes both unstable (from 60 kt the King Air spun round, twice). They now roll out on the parking brake at 0.2 with the rudder alone: six landings, every rollout within 5.3°. Each roll's steering is kept tick by tick in the report. The jets' "no prop heat" step says "propeller heat on" (the test voice's "prop" was heard "probe" on every A330 run), and a wake command heard with a word swapped and refused ("heading one h zero") is said again once, by voice.
 - An autopilot that drops out seconds after Vimaan turned it on is called out ("Autopilot disconnected."), not taken as Vimaan's doing. Vimaan's "autopilot on" fires the same toggle as "off", and any toggle Vimaan had fired in the last 4 s made a drop its own, so nothing was said. In the sim the A330 at 150 kt dropped its autopilot 1 s after "altitude hold", 3 s after "autopilot on", without a word. Each command Vimaan fires now carries what it meant, and only an "off" counts. Over the flight logs, 136 drops had been put down to Vimaan: the 133 right after "autopilot off" stay quiet, and the 3 real ones (two A330s at low speed, one after "autopilot on" on 2026-11-12) are now called out.
@@ -21,11 +30,13 @@ The format is inspired by Keep a Changelog and this project aims to follow Seman
 - The trainer without `--dataset` takes the newest generator-v2 set (`aviation_v2_vN.jsonl`, or `questions_vN.jsonl` with `--select questions`), not the old pipeline's merged set that no shipped model has used since v11.
 
 ### Added
+- **The models' licence:** Vimaan's models are released under Apache 2.0 (`LICENSE-MODELS`), as their base, DistilBERT, is. Each model release carries the licence and a model card (`scripts/model_docs.py`: the base model, what was changed, the training data); `scripts/publish_model.sh` packs both into new archives. The four model releases already out (v10, v11, q2, v28) got them as extra files beside their unchanged archives.
 - Phase G.2b tools, tried and not adopted: `scripts/voice_sets.py swaps` counts how the recogniser heard each word on the voices it may learn from (`ML/data/measured_swaps.json`), and `ML/data/add_measured_noise.py` adds those swaps to an existing data set's training rows without changing a label. v29-a trained on it (data v21) did slightly worse than its twin on voices it never learned from, so no model uses it.
 - Measuring a model on voices other than the owner's (Phase G.2a): `scripts/voice_sets.py` builds three sets (10 real controllers from ATCOSIM, 7,000 single words from Speech Commands, and Vimaan commands spoken by Kokoro's 28 English voices clean and in a noisy room via `scripts/voice_tts.py`), hears them as the voice worker does and judges them as the gate does. v28: 7.9% wrong on the controllers, 0.7% on Kokoro clean, 5.2% in the room; nearly every wrong action at 0.99 confidence or more. Measuring only; no model change.
 - The wake word finds where the command after "hey copilot" starts and ends with a **speech detector** (Silero VAD, MIT, `scripts/fetch_vad_model.py`) instead of loudness. With a laptop's built-in microphone and the sim through its speakers, loudness lost every command once the background was louder than the voice (0 of 126 on the bench at 737 level); the detector keeps 111 of 126, and is as good as loudness elsewhere. Without the model file the wake word falls back to loudness.
 
 ### Changed
+- Setup docs: the README's testing steps install `requirements-dev.txt` (pytest was missing from a fresh setup), the dashboard's `requirements-dashboard.txt` is named, the Python versions tested are stated, and CONTRIBUTING has a development setup section.
 - The speech detector runs on one thread (torch's count put back after): on every thread it took the voice worker from 1.5% to 4.5% of a core in the sim; on one, 0.24% offline.
 
 ## [2026-11-29] Models v28 + q2, published

@@ -21,8 +21,10 @@ and a status report).
 | `model-v11` | command model v11 | older |
 | `model-v10` | command model v10 | older |
 
-Each release has one asset, `vimaan-nlu-<version>.tar.gz`: about 245 MB, and
-about 260 MB once unpacked. (`v0.1.0` is a code release, not a model.) The gate
+Each release has the model, `vimaan-nlu-<version>.tar.gz` (about 245 MB, and
+about 260 MB once unpacked), its licence (`LICENSE-Apache-2.0.txt`) and its
+model card (`MODEL_CARD.md`). (`v0.1.0` and `v0.2.0` are code releases, not
+models.) The gate
 results of v28 and q2 are in the [README](../README.md#current-results).
 
 ## Install a published model
@@ -65,6 +67,18 @@ python scripts/install_plugin.py --xplane "/path/to/X-Plane 12" --model v28 --qu
 The full setup, including XPPython3 and its Python packages, is in the
 [README quick start](../README.md#quick-start-from-a-fresh-clone).
 
+## Licence
+
+The models are released under the **Apache License 2.0**
+([LICENSE-MODELS](../LICENSE-MODELS)); Vimaan's code is MIT. Each is a modified
+version of `distilbert-base-uncased` by Hugging Face (Apache 2.0): fine-tuned,
+with an intent head and a slot-tagging head added, on Vimaan's generated
+training data ([DATA_SOURCES.md](DATA_SOURCES.md)). Each release's
+`MODEL_CARD.md` (`scripts/model_docs.py card <version>`) names the base model,
+what was changed, the training data and how to install it. The licence and
+card were added to the four model releases already out on 2026-12-03, as extra
+files beside the unchanged archives.
+
 ## Publish a model (maintainers)
 
 Publish only a model that passed its gate (`scripts/model_gate.py`, or
@@ -87,12 +101,16 @@ It needs `gh` (logged in, with rights to create releases), `tar` and
    unchanged.
 2. **Refuses to publish** if any `.json` file in the copy still contains your
    home folder's path (for example a data file outside the repo).
-3. **Packs** `vimaan-nlu-<version>.tar.gz`, with the version folder at its top.
+3. **Packs** `vimaan-nlu-<version>.tar.gz`, with the version folder at its
+   top, the Apache 2.0 licence as `LICENSE` and the model card as
+   `MODEL_CARD.md` inside it.
 4. **Creates the release** `model-<version>`, titled "Vimaan command model vN"
    or "Vimaan question model qN" (a version starting with `q` is a question
    model). The notes come from the notes file; without one, a one-line note
    with the install command. If the release already exists, the archive
    replaces its asset (`--clobber`) and the title and notes stay as they were.
+5. **Adds the licence and model card** as assets of the release, and the
+   licence paragraph to its notes (once): `scripts/model_docs.py upload`.
 
 A new tag is created on the tip of `main` on GitHub. The commit the model was
 trained at is the `git_sha` in its `train_manifest.json`, which ships inside
